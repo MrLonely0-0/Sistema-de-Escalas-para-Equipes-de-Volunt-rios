@@ -45,7 +45,7 @@ export const FormBuilder: React.FC = () => {
   const publicUrl = `${window.location.origin}${import.meta.env.BASE_URL}cadastro`;
 
   useEffect(() => {
-    QRCodeLib.toDataURL(publicUrl, { width: 300, margin: 1, color: { dark: '#16142B', light: '#FFFFFF' } })
+    QRCodeLib.toDataURL(publicUrl, { width: 300, margin: 1, color: { dark: '#042120', light: '#FFFFFF' } })
       .then(setQr)
       .catch(() => setQr(''));
   }, [publicUrl]);
@@ -133,7 +133,7 @@ export const FormBuilder: React.FC = () => {
             </div>
             <div className="row gap-16 mt-16 wrap">
               {qr && (
-                <div style={{ background: '#fff', padding: 8, borderRadius: 14, border: '1px solid var(--line)' }}>
+                <div style={{ background: 'var(--surface)', padding: 8, borderRadius: 14, border: '1px solid var(--line)' }}>
                   <img src={qr} alt="QR Code do formulário" width={92} height={92} />
                 </div>
               )}
@@ -155,7 +155,7 @@ export const FormBuilder: React.FC = () => {
           <Card pad>
             <SectionTitle title="Prévia do formulário" sub="Como o voluntário vê no celular" action={<Chip size="sm" tone="lilac"><Eye size={12} /> preview</Chip>} />
             <div style={{ background: 'var(--surface-2)', borderRadius: 22, padding: 18 }}>
-              <div style={{ background: '#fff', borderRadius: 18, padding: 22, border: '1px solid var(--line)' }}>
+              <div style={{ background: 'var(--surface)', borderRadius: 18, padding: 22, border: '1px solid var(--line)' }}>
                 <Chip size="sm" tone="primary">
                   <Wand2 size={11} /> Quero servir
                 </Chip>

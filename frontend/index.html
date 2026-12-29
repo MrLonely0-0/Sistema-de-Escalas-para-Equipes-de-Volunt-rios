@@ -6,7 +6,9 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#042120" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f2ed" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#071a1a" />
     <meta
       name="description"
       content="MEPB · Voluntários — escalas, disponibilidade e cuidado com quem serve na Missão Evangélica Pentecostal do Brasil. Escalas automáticas, trocas, check-in por QR Code e repertório integrado."
@@ -26,6 +28,15 @@
     />
   </head>
   <body>
+    <script>
+      // aplica o tema salvo antes do primeiro paint (evita flash branco no modo escuro)
+      try {
+        var saved = localStorage.getItem('mepb.theme');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

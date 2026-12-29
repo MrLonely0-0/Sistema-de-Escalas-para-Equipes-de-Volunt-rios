@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Moon,
   Sun,
   Trophy,
   UserRound,
@@ -28,6 +29,7 @@ import {
   CalendarCheck2,
 } from 'lucide-react';
 import { useApp, useLookups } from '../../lib/store';
+import { useTheme } from '../../lib/theme';
 import { Avatar, Btn, ToastHost } from '../ui';
 import { cn, formatDate, monthLabel, monthKey, todayISO } from '../../lib/utils';
 import seal from '../../assets/mepb-seal.png';
@@ -42,6 +44,7 @@ interface NavEntry {
 
 export const AppShell: React.FC = () => {
   const { db, role, me, logout, updateVolunteer } = useApp();
+  const { resolved: theme, toggle: toggleTheme } = useTheme();
   const look = useLookups();
   const nav = useNavigate();
   const location = useLocation();
@@ -301,6 +304,14 @@ export const AppShell: React.FC = () => {
               <Sun size={14} style={{ color: 'var(--accent)' }} />
               {formatDate(todayISO(), { weekday: true })}
             </span>
+            <button
+              className="icon-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+              title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             <button className="icon-btn" onClick={() => nav('/app/notificacoes')} aria-label="Notificações">
               <Bell size={18} />
               {unread > 0 && <span className="dot" />}

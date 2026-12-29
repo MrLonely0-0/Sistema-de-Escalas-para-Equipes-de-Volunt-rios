@@ -212,12 +212,12 @@ export const Worship: React.FC = () => {
                 </div>
                 <div className="row gap-6 mt-12 wrap">
                   {s.spotify && (
-                    <a href={s.spotify} target="_blank" rel="noreferrer" className="chip sm" style={{ background: '#1DB95418', color: '#14833B' }}>
+                    <a href={s.spotify} target="_blank" rel="noreferrer" className="chip sm" style={{ background: '#1DB95426', color: '#1DB954' }}>
                       Spotify
                     </a>
                   )}
                   {s.deezer && (
-                    <a href={s.deezer} target="_blank" rel="noreferrer" className="chip sm" style={{ background: '#A238FF18', color: '#7D28CC' }}>
+                    <a href={s.deezer} target="_blank" rel="noreferrer" className="chip sm" style={{ background: '#A238FF26', color: '#A238FF' }}>
                       Deezer
                     </a>
                   )}

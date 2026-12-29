@@ -107,7 +107,7 @@ export const MySchedule: React.FC = () => {
               <div className="row gap-12 wrap">
                 {next.event.runSheet.map((r, i) => (
                   <div key={r.id} className="row gap-8" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 12px' }}>
-                    <span className="chip sm" style={{ background: i === 0 ? 'var(--primary)' : 'var(--surface-3)', color: i === 0 ? '#fff' : 'var(--muted)' }}>
+                    <span className="chip sm" style={{ background: i === 0 ? 'var(--primary)' : 'var(--surface-3)', color: i === 0 ? 'var(--on-primary)' : 'var(--muted)' }}>
                       {r.time}
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 650 }}>{r.title}</span>

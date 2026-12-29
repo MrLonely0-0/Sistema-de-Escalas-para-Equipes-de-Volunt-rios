@@ -319,7 +319,7 @@ export const Departments: React.FC = () => {
                           })
                         }
                         className="chip"
-                        style={{ cursor: 'pointer', height: 30, background: on ? 'var(--primary)' : 'var(--surface-2)', color: on ? '#fff' : 'var(--ink-2)' }}
+                        style={{ cursor: 'pointer', height: 30, background: on ? 'var(--primary)' : 'var(--surface-2)', color: on ? 'var(--on-primary)' : 'var(--ink-2)' }}
                       >
                         <Avatar name={v.name} color={v.avatarColor} size={18} /> {v.name.split(' ')[0]}
                       </button>

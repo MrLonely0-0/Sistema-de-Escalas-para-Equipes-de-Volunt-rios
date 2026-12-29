@@ -248,7 +248,7 @@ export const Templates: React.FC = () => {
                                 </span>
                                 <button
                                   className="btn btn-ghost btn-xs"
-                                  style={{ width: 20, height: 20, padding: 0, borderRadius: '50%', background: 'var(--primary)', color: '#fff', minWidth: 20 }}
+                                  style={{ width: 20, height: 20, padding: 0, borderRadius: '50%', background: 'var(--primary)', color: 'var(--on-primary)', minWidth: 20 }}
                                   onClick={() =>
                                     setEditing({
                                       ...editing,

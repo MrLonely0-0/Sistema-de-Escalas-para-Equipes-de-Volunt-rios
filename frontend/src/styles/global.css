@@ -439,9 +439,9 @@ svg {
   align-items: center;
   gap: 14px;
   padding: 0 28px;
-  background: rgba(245, 244, 250, 0.82);
+  background: var(--topbar-bg);
   backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(236, 234, 244, 0.9);
+  border-bottom: 1px solid var(--topbar-line);
 }
 .page {
   padding: 26px 28px 56px;
@@ -611,7 +611,7 @@ svg {
 }
 .btn-primary {
   --btn-bg: var(--primary);
-  --btn-fg: #fff;
+  --btn-fg: var(--on-primary);
   --btn-bd: transparent;
   box-shadow: var(--sh-primary);
 }
@@ -978,7 +978,7 @@ input[type='range']::-webkit-slider-thumb {
   height: 20px;
   border-radius: 50%;
   background: var(--primary);
-  border: 3px solid #fff;
+  border: 3px solid var(--surface);
   box-shadow: 0 2px 8px rgba(10, 78, 80, 0.4);
   cursor: pointer;
 }
@@ -987,7 +987,7 @@ input[type='range']::-moz-range-thumb {
   height: 16px;
   border-radius: 50%;
   background: var(--primary);
-  border: 3px solid #fff;
+  border: 3px solid var(--surface);
   box-shadow: 0 2px 8px rgba(10, 78, 80, 0.4);
   cursor: pointer;
 }
@@ -1054,6 +1054,7 @@ input[type='range']::-moz-range-thumb {
 .table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .table {
   width: 100%;
@@ -1197,7 +1198,7 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--ink);
+  background: var(--primary-700);
   color: #fff;
   padding: 11px 18px;
   border-radius: var(--r-pill);
@@ -1363,7 +1364,7 @@ input[type='range']::-moz-range-thumb {
   left: 0;
   right: 0;
   z-index: 45;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--glass);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
   padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
@@ -1500,5 +1501,135 @@ input[type='range']::-moz-range-thumb {
   }
   .table th {
     background: #f6f5fb !important;
+  }
+}
+
+/* =========================================================
+   Refino mobile / aparelhos modestos
+   ========================================================= */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  overscroll-behavior-y: none;
+}
+img,
+svg {
+  max-width: 100%;
+}
+
+/* iOS: fonte 16px evita o zoom automático ao focar um campo */
+@media (max-width: 900px) {
+  input,
+  select,
+  textarea,
+  .input {
+    font-size: 16px;
+  }
+  .topbar {
+    padding-top: env(safe-area-inset-top);
+    height: calc(60px + env(safe-area-inset-top));
+  }
+  .page {
+    padding: 16px 14px calc(92px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav {
+    backdrop-filter: none;
+    background: var(--surface);
+    box-shadow: 0 -8px 24px rgba(4, 33, 32, 0.08);
+  }
+  .card {
+    border-radius: var(--r-md);
+  }
+  .page-head h1 {
+    font-size: 21px;
+    letter-spacing: -0.02em;
+  }
+  .page-head .sub {
+    font-size: 12.5px;
+  }
+  .toast-wrap {
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
+/* alvos de toque confortáveis em telas sensíveis ao toque */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 40px;
+  }
+  .btn-xs {
+    min-height: 32px;
+  }
+  .icon-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .nav-item {
+    min-height: 46px;
+  }
+  .tabs button {
+    min-height: 40px;
+  }
+  .switch {
+    width: 46px;
+    height: 27px;
+  }
+}
+
+/* telas bem pequenas (Android antigo, iPhone SE) */
+@media (max-width: 380px) {
+  .page {
+    padding: 14px 11px calc(88px + env(safe-area-inset-bottom));
+  }
+  .chip.lg {
+    display: none;
+  }
+  .stat-value {
+    font-size: 21px;
+  }
+  .card.pad {
+    padding: 14px;
+  }
+  .modal {
+    padding: 16px;
+  }
+  .mobile-nav a span {
+    font-size: 9.5px;
+  }
+}
+
+/* aparelhos econômicos: sem blur e sem sombras grandes */
+@media (max-width: 640px) {
+  .overlay,
+  .drawer,
+  .sidebar,
+  .search,
+  .mobile-nav {
+    backdrop-filter: none !important;
+  }
+  .card,
+  .modal,
+  .drawer,
+  .sidebar {
+    box-shadow: none;
+  }
+  .card {
+    border-color: var(--line);
+  }
+}
+
+/* loader de rota (code splitting) */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*='spin'] {
+    animation: none !important;
   }
 }

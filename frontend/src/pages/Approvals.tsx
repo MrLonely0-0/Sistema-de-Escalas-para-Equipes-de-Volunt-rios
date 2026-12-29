@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, ClipboardCheck, ExternalLink, ShieldCheck, UserCheck, UserX, X, Sparkles, MessageCircle } from 'lucide-react';
 import { useApp, useLookups } from '../lib/store';
+import { isValidPhone, messageGeneric, openWhatsApp } from '../lib/whatsapp';
 import { Avatar, Btn, Card, Chip, EmptyState, Field, Modal, PageHead, SectionTitle, StatusBadge, Tabs } from '../components/ui';
 import { formatDate, relativeTime } from '../lib/utils';
 import { ID } from '../lib/types';
@@ -95,7 +96,23 @@ export const Approvals: React.FC = () => {
                   <div className="row gap-8 wrap">
                     {v.status === 'pending' && (
                       <>
-                        <Btn size="sm" variant="outline" icon={<MessageCircle size={14} />} onClick={() => notify(`Conversa aberta com ${v.name.split(' ')[0]} no WhatsApp`, 'success')}>
+                        <Btn
+                          size="sm"
+                          variant="outline"
+                          icon={<MessageCircle size={14} />}
+                          onClick={() =>
+                            isValidPhone(v.phone)
+                              ? openWhatsApp(
+                                  v.phone,
+                                  messageGeneric(
+                                    v.name,
+                                    'Recebemos seu cadastro para servir na MEPB! Podemos conversar rapidinho para entender onde você se encaixa melhor?',
+                                    db.settings,
+                                  ),
+                                )
+                              : notify('Cadastro sem WhatsApp válido', 'danger')
+                          }
+                        >
                           Conversar
                         </Btn>
                         <Btn size="sm" variant="danger" icon={<UserX size={14} />} onClick={() => rejectVolunteer(v.id)}>

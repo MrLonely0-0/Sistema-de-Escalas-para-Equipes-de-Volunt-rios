@@ -240,6 +240,12 @@ export interface ChurchSettings {
   name: string;
   city: string;
   timezone: string;
+  /** Número oficial (com DDI+DDD) usado nos links e no envio pelo WhatsApp. */
+  whatsappNumber: string;
+  /** Assinatura adicionada ao final das mensagens. */
+  whatsappSignature: string;
+  /** link = wa.me (grátis, abre no app); cloud = WhatsApp Cloud API (envio automático). */
+  whatsappMode: 'link' | 'cloud';
   whatsappEnabled: boolean;
   pushEnabled: boolean;
   reminderHours: number;
@@ -251,6 +257,9 @@ export interface ChurchSettings {
 
 export interface DB {
   version: number;
+  users: UserAccount[];
+  accessRequests: AccessRequest[];
+  passwordResets: PasswordResetRequest[];
   departments: Department[];
   roles: FunctionRole[];
   tags: Tag[];
@@ -272,4 +281,48 @@ export type Role = 'admin' | 'leader' | 'volunteer';
 export interface SessionUser {
   volunteerId: ID;
   role: Role;
+}
+
+/* ---------------- Autenticação e acessos ---------------- */
+
+/** Conta com acesso ao app (vinculada a um voluntário). */
+export interface UserAccount {
+  id: ID;
+  volunteerId: ID;
+  email: string;
+  /** Senha em texto apenas para fins de demonstração local. */
+  password: string;
+  role: Role;
+  active: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export type AccessRequestStatus = 'pending' | 'approved' | 'rejected';
+
+/** Pedido de acesso enviado pela tela de login/cadastro. */
+export interface AccessRequest {
+  id: ID;
+  name: string;
+  email: string;
+  phone: string;
+  departmentId?: ID;
+  message: string;
+  status: AccessRequestStatus;
+  createdAt: string;
+  decidedAt?: string;
+  decidedBy?: ID;
+  /** Senha temporária gerada na aprovação. */
+  tempPassword?: string;
+}
+
+/** Pedido de redefinição de senha ("esqueci minha senha"). */
+export interface PasswordResetRequest {
+  id: ID;
+  email: string;
+  token: string;
+  status: 'pending' | 'done';
+  requestedAt: string;
+  resolvedAt?: string;
+  tempPassword?: string;
 }

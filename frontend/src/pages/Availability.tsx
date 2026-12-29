@@ -15,6 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp, useLookups } from '../lib/store';
+import { WhatsAppSheet } from '../components/WhatsAppSheet';
+import { messageAvailability } from '../lib/whatsapp';
 import { Avatar, Btn, Card, Chip, Field, PageHead, ProgressBar, SectionTitle, StatCard, StatusBadge } from '../components/ui';
 import {
   formatDateLong,
@@ -40,6 +42,7 @@ export const Availability: React.FC = () => {
   const look = useLookups();
   const isManager = role === 'admin' || role === 'leader';
   const [month, setMonth] = useState(monthKey(todayISO()));
+  const [waOpen, setWaOpen] = useState(false);
   const [selectedVol, setSelectedVol] = useState<string>(me?.id || '');
 
   const myAv = db.availability.find((a) => a.volunteerId === me?.id && a.month === month);
@@ -116,8 +119,8 @@ export const Availability: React.FC = () => {
           </button>
         </div>
         {isManager && (
-          <Btn variant="outline" icon={<MessageCircle size={15} />} onClick={() => notify(`Lembrete enviado para ${missing.length} voluntários no WhatsApp`, 'success')}>
-            Cobrar pendentes
+          <Btn variant="outline" icon={<MessageCircle size={15} />} onClick={() => setWaOpen(true)}>
+            Cobrar {missing.length} pendentes
           </Btn>
         )}
       </PageHead>
@@ -412,6 +415,23 @@ export const Availability: React.FC = () => {
           )}
         </div>
       </div>
+
+      <WhatsAppSheet
+        open={waOpen}
+        onClose={() => setWaOpen(false)}
+        title="Cobrar disponibilidade"
+        subtitle={`${missing.length} voluntário(s) ainda não responderam ${monthLabel(month)}`}
+        recipients={missing.map((v) => ({
+          id: v.id,
+          name: v.name,
+          phone: v.phone,
+          detail: look.dep(v.departmentIds[0])?.name,
+          message: messageAvailability(v, monthLabel(month), db.settings),
+        }))}
+        message={messageAvailability(missing[0] || ({ name: 'voluntário', id: '', email: '', phone: '' } as any), monthLabel(month), db.settings)}
+        actionLabel="Cobrar"
+        emptyLabel="Todo mundo já respondeu este mês. 🎉"
+      />
     </>
   );
 };

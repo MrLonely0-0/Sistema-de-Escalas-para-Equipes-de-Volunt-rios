@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  MessageCircle,
   ArrowLeft,
   CalendarDays,
   Check,
@@ -26,6 +27,8 @@ import {
 } from 'lucide-react';
 import QRCodeLib from 'qrcode';
 import { useApp, useLookups } from '../lib/store';
+import { WhatsAppSheet } from '../components/WhatsAppSheet';
+import { messageSchedule } from '../lib/whatsapp';
 import { rankCandidates } from '../lib/scheduler';
 import {
   Avatar,
@@ -70,6 +73,7 @@ export const EventDetail: React.FC = () => {
   const [swapSlot, setSwapSlot] = useState<EventSlot | null>(null);
   const [swapReason, setSwapReason] = useState('');
   const [editOpen, setEditOpen] = useState(false);
+  const [waOpen, setWaOpen] = useState(false);
 
   const [runDraft, setRunDraft] = useState({ time: '19:00', title: '', minutes: 10, owner: '' });
   const [editDraft, setEditDraft] = useState({ title: '', date: '', startTime: '', endTime: '', location: '', notes: '' });
@@ -89,7 +93,7 @@ export const EventDetail: React.FC = () => {
 
   useEffect(() => {
     const url = `${window.location.origin}${import.meta.env.BASE_URL}app/eventos/${eventId}?checkin=1`;
-    QRCodeLib.toDataURL(url, { width: 320, margin: 1, color: { dark: '#16142B', light: '#FFFFFF' } })
+    QRCodeLib.toDataURL(url, { width: 320, margin: 1, color: { dark: '#042120', light: '#FFFFFF' } })
       .then(setQr)
       .catch(() => setQr(''));
   }, [eventId]);
@@ -175,14 +179,26 @@ export const EventDetail: React.FC = () => {
                 Duplicar
               </Btn>
               {isManager && event.status !== 'published' && (
-                <Btn variant="primary" icon={<Send size={15} />} onClick={() => publishEvent(event.id)}>
+                <Btn
+                  variant="primary"
+                  icon={<Send size={15} />}
+                  onClick={() => {
+                    publishEvent(event.id);
+                    setWaOpen(true);
+                  }}
+                >
                   Publicar escala
                 </Btn>
               )}
               {event.status === 'published' && (
-                <Chip tone="mint" size="lg">
-                  <CheckCircle2 size={14} /> Escala publicada e notificada
-                </Chip>
+                <>
+                  <Chip tone="mint" size="lg">
+                    <CheckCircle2 size={14} /> Escala publicada
+                  </Chip>
+                  <Btn variant="outline" icon={<MessageCircle size={15} />} onClick={() => setWaOpen(true)}>
+                    Avisar no WhatsApp
+                  </Btn>
+                </>
               )}
             </div>
             <div style={{ width: 220 }}>
@@ -622,7 +638,7 @@ export const EventDetail: React.FC = () => {
               <div className="eyebrow mb-8">QR Code do evento</div>
               <div
                 style={{
-                  background: '#fff',
+                  background: 'var(--surface)',
                   border: '1px solid var(--line)',
                   borderRadius: 20,
                   padding: 14,
@@ -904,6 +920,34 @@ export const EventDetail: React.FC = () => {
           />
         </Field>
       </Modal>
+      <WhatsAppSheet
+        open={waOpen}
+        onClose={() => setWaOpen(false)}
+        title="Avisar a equipe no WhatsApp"
+        subtitle={`${event.title} · ${event.date.split('-').reverse().join('/')} às ${event.startTime}`}
+        recipients={Array.from(new Set(event.slots.filter((s) => s.volunteerId).map((s) => s.volunteerId!))).map(
+          (vid) => {
+            const person = db.volunteers.find((v) => v.id === vid)!;
+            const slot = event.slots.find((s) => s.volunteerId === vid)!;
+            const roleName = look.role(slot.roleId)?.name || 'equipe';
+            return {
+              id: vid,
+              name: person?.name || 'Voluntário',
+              phone: person?.phone,
+              detail: roleName,
+              message: messageSchedule(person, event, roleName, db.settings),
+            };
+          },
+        )}
+        message={messageSchedule(
+          { name: 'equipe', id: '', email: '', phone: '' } as any,
+          event,
+          'sua função',
+          db.settings,
+        )}
+        actionLabel="Avisar"
+        emptyLabel="Nenhum voluntário escalado ainda — monte a escala primeiro."
+      />
     </>
   );
 };

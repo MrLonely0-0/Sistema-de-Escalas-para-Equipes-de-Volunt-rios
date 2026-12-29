@@ -1,36 +1,55 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './lib/store';
+import { ThemeProvider } from './lib/theme';
 import { AppShell } from './components/layout/AppShell';
-import { Landing } from './pages/Landing';
-import { Login } from './pages/Login';
-import { PublicForm } from './pages/PublicForm';
-import { Dashboard } from './pages/Dashboard';
-import { Schedules } from './pages/Schedules';
-import { Events } from './pages/Events';
-import { EventDetail } from './pages/EventDetail';
-import { Templates } from './pages/Templates';
-import { Availability } from './pages/Availability';
-import { Swaps } from './pages/Swaps';
-import { Volunteers } from './pages/Volunteers';
-import { VolunteerProfile } from './pages/VolunteerProfile';
-import { Approvals } from './pages/Approvals';
-import { FormBuilder } from './pages/FormBuilder';
-import { Teams } from './pages/Teams';
-import { Departments } from './pages/Departments';
-import { Worship } from './pages/Worship';
-import { Engagement } from './pages/Engagement';
-import { Care } from './pages/Care';
-import { Reports } from './pages/Reports';
-import { Birthdays } from './pages/Birthdays';
-import { Settings } from './pages/Settings';
-import { Notifications } from './pages/Notifications';
-import { MySchedule } from './pages/MySchedule';
+import { Auth } from './pages/Auth';
+
+const PublicForm = React.lazy(() => import('./pages/PublicForm').then((m) => ({ default: m.PublicForm })));
+const Dashboard = React.lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Schedules = React.lazy(() => import('./pages/Schedules').then((m) => ({ default: m.Schedules })));
+const Events = React.lazy(() => import('./pages/Events').then((m) => ({ default: m.Events })));
+const EventDetail = React.lazy(() => import('./pages/EventDetail').then((m) => ({ default: m.EventDetail })));
+const Templates = React.lazy(() => import('./pages/Templates').then((m) => ({ default: m.Templates })));
+const Availability = React.lazy(() => import('./pages/Availability').then((m) => ({ default: m.Availability })));
+const Swaps = React.lazy(() => import('./pages/Swaps').then((m) => ({ default: m.Swaps })));
+const Volunteers = React.lazy(() => import('./pages/Volunteers').then((m) => ({ default: m.Volunteers })));
+const VolunteerProfile = React.lazy(() => import('./pages/VolunteerProfile').then((m) => ({ default: m.VolunteerProfile })));
+const Approvals = React.lazy(() => import('./pages/Approvals').then((m) => ({ default: m.Approvals })));
+const FormBuilder = React.lazy(() => import('./pages/FormBuilder').then((m) => ({ default: m.FormBuilder })));
+const Teams = React.lazy(() => import('./pages/Teams').then((m) => ({ default: m.Teams })));
+const Departments = React.lazy(() => import('./pages/Departments').then((m) => ({ default: m.Departments })));
+const Worship = React.lazy(() => import('./pages/Worship').then((m) => ({ default: m.Worship })));
+const Engagement = React.lazy(() => import('./pages/Engagement').then((m) => ({ default: m.Engagement })));
+const Care = React.lazy(() => import('./pages/Care').then((m) => ({ default: m.Care })));
+const Reports = React.lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })));
+const Birthdays = React.lazy(() => import('./pages/Birthdays').then((m) => ({ default: m.Birthdays })));
+const Settings = React.lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const Notifications = React.lazy(() => import('./pages/Notifications').then((m) => ({ default: m.Notifications })));
+const MySchedule = React.lazy(() => import('./pages/MySchedule').then((m) => ({ default: m.MySchedule })));
+
+const PageLoader: React.FC = () => (
+  <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh', gap: 12 }}>
+    <div
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: '50%',
+        border: '3px solid var(--line)',
+        borderTopColor: 'var(--primary)',
+        animation: 'spin 0.8s linear infinite',
+      }}
+    />
+    <span className="tiny" style={{ fontWeight: 600 }}>
+      Carregando…
+    </span>
+  </div>
+);
 
 const Protected: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session } = useApp();
   const location = useLocation();
-  if (!session) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!session) return <Navigate to="/" state={{ from: location.pathname }} replace />;
   return <>{children}</>;
 };
 
@@ -46,12 +65,14 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter basename={basename}>
+    <ThemeProvider>
+      <AppProvider>
+        <BrowserRouter basename={basename}>
         <ScrollTop />
+        <React.Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Auth />} />
+          <Route path="/login" element={<Auth />} />
           <Route path="/cadastro" element={<PublicForm />} />
           <Route
             path="/app"
@@ -85,7 +106,9 @@ export default function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </AppProvider>
+        </React.Suspense>
+        </BrowserRouter>
+      </AppProvider>
+    </ThemeProvider>
   );
 }

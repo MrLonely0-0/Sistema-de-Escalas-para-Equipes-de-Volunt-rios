@@ -3,25 +3,60 @@ import {
   Bell,
   Building2,
   Check,
+  Copy,
+  Database,
   FileText,
+  KeyRound,
+  Laptop,
+  MessageCircle,
+  Moon,
   RefreshCw,
+  Send,
   ShieldCheck,
   Smartphone,
+  Sun,
+  UserPlus,
   Users,
   Wand2,
-  MessageCircle,
-  Database,
 } from 'lucide-react';
 import { useApp } from '../lib/store';
+import { useTheme, type ThemeMode } from '../lib/theme';
 import { Avatar, Btn, Card, Chip, Field, Modal, PageHead, SectionTitle, Switch, Tabs } from '../components/ui';
 import { relativeTime } from '../lib/utils';
+import { formatPhone, isValidPhone, messageApproval, openWhatsApp } from '../lib/whatsapp';
 
 export const Settings: React.FC = () => {
-  const { db, me, saveSettings, saveTerm, resetDemo, notify } = useApp();
+  const {
+    db,
+    me,
+    saveSettings,
+    saveTerm,
+    resetDemo,
+    notify,
+    decideAccessRequest,
+    resolvePasswordReset,
+    changePassword,
+  } = useApp();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const [tab, setTab] = useState('church');
   const [draft, setDraft] = useState(db.settings);
   const [termDraft, setTermDraft] = useState(db.term);
   const [resetOpen, setResetOpen] = useState(false);
+  const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' });
+  const [pwdError, setPwdError] = useState('');
+
+  const pendingAccess = db.accessRequests.filter((r) => r.status === 'pending');
+  const pendingResets = db.passwordResets.filter((r) => r.status === 'pending');
+  const totalPending = pendingAccess.length + pendingResets.length;
+
+  const copyText = async (text: string, message = 'Copiado') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(message, 'success');
+    } catch {
+      notify('Não foi possível copiar neste navegador', 'danger');
+    }
+  };
 
   const save = () => {
     saveSettings(draft);
@@ -39,6 +74,7 @@ export const Settings: React.FC = () => {
         tabs={[
           { id: 'church', label: 'Igreja', icon: <Building2 size={15} /> },
           { id: 'automation', label: 'Automações', icon: <Wand2 size={15} /> },
+          { id: 'access', label: `Acessos${totalPending ? ` (${totalPending})` : ''}`, icon: <UserPlus size={15} /> },
           { id: 'term', label: 'Termo & LGPD', icon: <FileText size={15} /> },
           { id: 'account', label: 'Minha conta', icon: <Users size={15} /> },
           { id: 'data', label: 'Dados', icon: <Database size={15} /> },
@@ -133,6 +169,41 @@ export const Settings: React.FC = () => {
                 </div>
                 <Switch on={draft.whatsappEnabled} onChange={(v) => setDraft({ ...draft, whatsappEnabled: v })} />
               </div>
+              <div className="grid c2" style={{ gap: 12 }}>
+                <Field label="Número oficial (DDI + DDD)" hint="Ex.: 5581999999999 — usado nos links e nas respostas.">
+                  <input
+                    className="input"
+                    inputMode="tel"
+                    value={draft.whatsappNumber}
+                    onChange={(e) => setDraft({ ...draft, whatsappNumber: e.target.value })}
+                    placeholder="5581999999999"
+                  />
+                </Field>
+                <Field label="Assinatura das mensagens">
+                  <input
+                    className="input"
+                    value={draft.whatsappSignature}
+                    onChange={(e) => setDraft({ ...draft, whatsappSignature: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <Field
+                label="Modo de envio"
+                hint={
+                  draft.whatsappMode === 'link'
+                    ? 'Link wa.me: gratuito, abre o WhatsApp com a mensagem pronta. Recomendado para começar.'
+                    : 'Cloud API: envio automático pelo servidor (requer número aprovado no Meta Business).'
+                }
+              >
+                <select
+                  className="input"
+                  value={draft.whatsappMode}
+                  onChange={(e) => setDraft({ ...draft, whatsappMode: e.target.value as 'link' | 'cloud' })}
+                >
+                  <option value="link">Link gratuito (wa.me)</option>
+                  <option value="cloud">WhatsApp Cloud API (automático)</option>
+                </select>
+              </Field>
               <div className="row between">
                 <div>
                   <div className="strong" style={{ fontSize: 13 }}>
@@ -191,14 +262,18 @@ export const Settings: React.FC = () => {
             </Card>
             <Card pad>
               <SectionTitle title="Prévia das mensagens" />
-              <div className="card pad-sm" style={{ background: '#E7F7EF', borderRadius: 14 }}>
+              <div className="card pad-sm" style={{ background: 'var(--mint)', borderRadius: 14 }}>
                 <div className="tiny strong" style={{ color: 'var(--mint-ink)' }}>
-                  WhatsApp · lembrete
+                  WhatsApp · lembrete 24h
                 </div>
-                <p style={{ fontSize: 12, color: 'var(--mint-ink)', lineHeight: 1.55, marginTop: 4 }}>
-                  Olá, {'{nome}'}! Amanhã você serve como {'{função}'} no {'{culto}'} às {'{hora}'}. Chegue 40 min antes.
-                  Se precisar de troca, avise pelo app 💜
+                <p style={{ fontSize: 12, color: 'var(--mint-ink)', lineHeight: 1.6, marginTop: 4, whiteSpace: 'pre-wrap' }}>
+                  {'Olá, {nome}! Tudo bem?\n\nVocê está na escala de *{culto}*\n📅 {data} às {hora}\n🎯 Função: {função}\n\nConfirme sua presença no app assim que puder.'}
                 </p>
+              </div>
+              <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                {draft.whatsappMode === 'link'
+                  ? 'No modo link, cada envio abre o WhatsApp com a mensagem pronta — sem custo, sem servidor e sem risco de bloqueio.'
+                  : 'No modo Cloud API as mensagens saem do servidor. Veja docs/whatsapp.md para configurar.'}
               </div>
             </Card>
           </div>
@@ -356,6 +431,90 @@ export const Settings: React.FC = () => {
               </div>
             </Card>
             <Card pad>
+              <SectionTitle title="Aparência" sub="Vale para este dispositivo" />
+              <div className="row gap-6 wrap">
+                {(
+                  [
+                    ['light', 'Claro', <Sun size={14} key="s" />],
+                    ['dark', 'Escuro', <Moon size={14} key="m" />],
+                    ['system', 'Sistema', <Laptop size={14} key="l" />],
+                  ] as [ThemeMode, string, React.ReactNode][]
+                ).map(([id, label, icon]) => (
+                  <Btn
+                    key={id}
+                    size="sm"
+                    variant={themeMode === id ? 'primary' : 'outline'}
+                    icon={icon}
+                    onClick={() => setThemeMode(id)}
+                  >
+                    {label}
+                  </Btn>
+                ))}
+              </div>
+              <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                O modo escuro segue o sistema por padrão e reduz o brilho em cultos noturnos.
+              </div>
+            </Card>
+
+            <Card pad>
+              <SectionTitle title="Senha de acesso" sub="Troque a senha temporária por uma sua" />
+              <div className="col gap-10" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Field label="Senha atual">
+                  <input
+                    className="input"
+                    type="password"
+                    autoComplete="current-password"
+                    value={pwd.current}
+                    onChange={(e) => setPwd({ ...pwd, current: e.target.value })}
+                  />
+                </Field>
+                <div className="grid c2" style={{ gap: 10 }}>
+                  <Field label="Nova senha">
+                    <input
+                      className="input"
+                      type="password"
+                      autoComplete="new-password"
+                      value={pwd.next}
+                      onChange={(e) => setPwd({ ...pwd, next: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Confirmar">
+                    <input
+                      className="input"
+                      type="password"
+                      autoComplete="new-password"
+                      value={pwd.confirm}
+                      onChange={(e) => setPwd({ ...pwd, confirm: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                {pwdError && (
+                  <span className="tiny" style={{ color: 'var(--danger)', fontWeight: 600 }}>
+                    {pwdError}
+                  </span>
+                )}
+                <Btn
+                  variant="primary"
+                  size="sm"
+                  icon={<KeyRound size={14} />}
+                  onClick={() => {
+                    setPwdError('');
+                    if (pwd.next !== pwd.confirm) {
+                      setPwdError('As senhas novas não conferem.');
+                      return;
+                    }
+                    const res = changePassword(pwd.current, pwd.next);
+                    if (!res.ok) setPwdError(res.error || 'Não foi possível alterar.');
+                    else setPwd({ current: '', next: '', confirm: '' });
+                  }}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  Alterar senha
+                </Btn>
+              </div>
+            </Card>
+
+            <Card pad>
               <SectionTitle title="Segurança" />
               <div className="col gap-8">
                 <div className="row between" style={{ fontSize: 12.5 }}>
@@ -363,11 +522,233 @@ export const Settings: React.FC = () => {
                   <span className="strong">{relativeTime(new Date().toISOString())}</span>
                 </div>
                 <div className="row between" style={{ fontSize: 12.5 }}>
-                  <span className="muted">Autenticação em 2 fatores</span>
+                  <span className="muted">Sessão neste dispositivo</span>
                   <Chip size="sm" tone="mint">
                     ativa
                   </Chip>
                 </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === 'access' && (
+        <div className="grid side mt-20">
+          <Card pad>
+            <SectionTitle
+              title="Solicitações de acesso"
+              sub="Pedidos enviados pela tela de login/cadastro"
+              action={
+                pendingAccess.length ? (
+                  <Chip size="sm" tone="gold">{pendingAccess.length} aguardando</Chip>
+                ) : undefined
+              }
+            />
+            {pendingAccess.length === 0 && (
+              <p className="sub" style={{ fontSize: 12.5 }}>
+                Nenhum pedido pendente. Quando alguém solicitar acesso, ele aparece aqui.
+              </p>
+            )}
+            <div className="col gap-12" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {pendingAccess.map((r) => {
+                const dep = db.departments.find((d) => d.id === r.departmentId);
+                return (
+                  <div key={r.id} style={{ border: '1px solid var(--line)', borderRadius: 16, padding: 14 }}>
+                    <div className="row between gap-10 wrap">
+                      <div className="row gap-10" style={{ minWidth: 0 }}>
+                        <Avatar name={r.name} size={36} />
+                        <div style={{ minWidth: 0 }}>
+                          <div className="strong" style={{ fontSize: 13 }}>
+                            {r.name}
+                          </div>
+                          <div className="tiny" style={{ fontWeight: 500 }}>
+                            {r.email} · {formatPhone(r.phone)}
+                          </div>
+                        </div>
+                      </div>
+                      <Chip size="sm" tone="outline">
+                        {relativeTime(r.createdAt)}
+                      </Chip>
+                    </div>
+                    {r.message && (
+                      <p className="sub" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.55 }}>
+                        “{r.message}”
+                      </p>
+                    )}
+                    <div className="row between gap-8 wrap mt-12">
+                      <div className="row gap-6 wrap">
+                        {dep && (
+                          <Chip size="sm" style={{ background: dep.color + '16', color: dep.color }}>
+                            {dep.name}
+                          </Chip>
+                        )}
+                        {isValidPhone(r.phone) && (
+                          <Btn
+                            size="xs"
+                            variant="ghost"
+                            icon={<MessageCircle size={13} />}
+                            onClick={() => openWhatsApp(r.phone, messageApproval(r, db.settings))}
+                          >
+                            Chamar no WhatsApp
+                          </Btn>
+                        )}
+                      </div>
+                      <div className="row gap-6">
+                        <Btn size="xs" variant="ghost" icon={<Check size={13} />} onClick={() => decideAccessRequest(r.id, 'reject')}>
+                          Recusar
+                        </Btn>
+                        <Btn
+                          size="sm"
+                          variant="primary"
+                          icon={<UserPlus size={14} />}
+                          onClick={() => decideAccessRequest(r.id, 'approve', 'volunteer')}
+                        >
+                          Aprovar acesso
+                        </Btn>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {db.accessRequests.some((r) => r.status !== 'pending') && (
+              <>
+                <div className="eyebrow mt-20" style={{ marginBottom: 8 }}>
+                  Histórico
+                </div>
+                <div className="col gap-8" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {db.accessRequests
+                    .filter((r) => r.status !== 'pending')
+                    .map((r) => (
+                      <div
+                        key={r.id}
+                        className="row between gap-8 wrap"
+                        style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px' }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div className="strong truncate" style={{ fontSize: 12.5 }}>
+                            {r.name}{' '}
+                            <Chip size="sm" tone={r.status === 'approved' ? 'mint' : 'rose'} style={{ marginLeft: 4 }}>
+                              {r.status === 'approved' ? 'aprovado' : 'recusado'}
+                            </Chip>
+                          </div>
+                          <div className="tiny" style={{ fontWeight: 500 }}>
+                            {r.email}
+                          </div>
+                        </div>
+                        {r.status === 'approved' && r.tempPassword && (
+                          <div className="row gap-6">
+                            <code
+                              style={{
+                                fontSize: 11.5,
+                                background: 'var(--surface-2)',
+                                border: '1px solid var(--line)',
+                                borderRadius: 8,
+                                padding: '4px 8px',
+                              }}
+                            >
+                              {r.tempPassword}
+                            </code>
+                            <Btn size="xs" variant="ghost" icon={<Copy size={12} />} onClick={() => copyText(r.tempPassword!, 'Senha copiada')} />
+                            {isValidPhone(r.phone) && (
+                              <Btn
+                                size="xs"
+                                variant="outline"
+                                icon={<Send size={12} />}
+                                onClick={() =>
+                                  openWhatsApp(
+                                    r.phone,
+                                    `${messageApproval(r, db.settings)}\n\n*Senha temporária:* ${r.tempPassword}`,
+                                  )
+                                }
+                              >
+                                Enviar
+                              </Btn>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </>
+            )}
+          </Card>
+
+          <div className="col gap-16">
+            <Card pad>
+              <SectionTitle title="Redefinições de senha" sub="Pedidos de “esqueci minha senha”" />
+              {pendingResets.length === 0 && db.passwordResets.length === 0 && (
+                <p className="sub" style={{ fontSize: 12.5 }}>
+                  Nenhum pedido aberto.
+                </p>
+              )}
+              <div className="col gap-8" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {db.passwordResets.slice(0, 6).map((r) => (
+                  <div key={r.id} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px' }}>
+                    <div className="row between gap-8">
+                      <div className="tiny strong truncate" style={{ color: 'var(--ink-2)' }}>
+                        {r.email}
+                      </div>
+                      <Chip size="sm" tone={r.status === 'pending' ? 'gold' : 'mint'}>
+                        {r.status === 'pending' ? 'pendente' : 'resolvido'}
+                      </Chip>
+                    </div>
+                    <div className="row between gap-8 mt-8">
+                      <span className="tiny" style={{ fontWeight: 500 }}>
+                        protocolo {r.token} · {relativeTime(r.requestedAt)}
+                      </span>
+                      {r.status === 'pending' ? (
+                        <Btn size="xs" variant="primary" icon={<KeyRound size={12} />} onClick={() => resolvePasswordReset(r.id)}>
+                          Gerar senha
+                        </Btn>
+                      ) : (
+                        r.tempPassword && (
+                          <div className="row gap-6">
+                            <code
+                              style={{
+                                fontSize: 11.5,
+                                background: 'var(--surface-2)',
+                                border: '1px solid var(--line)',
+                                borderRadius: 8,
+                                padding: '3px 7px',
+                              }}
+                            >
+                              {r.tempPassword}
+                            </code>
+                            <Btn size="xs" variant="ghost" icon={<Copy size={12} />} onClick={() => copyText(r.tempPassword!, 'Senha copiada')} />
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card pad>
+              <SectionTitle title="Contas com acesso" sub={`${db.users.filter((u) => u.active).length} ativas`} />
+              <div className="col gap-8" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {db.users.map((u) => {
+                  const person = db.volunteers.find((v) => v.id === u.volunteerId);
+                  return (
+                    <div className="row between gap-8" key={u.id} style={{ fontSize: 12.5 }}>
+                      <div className="row gap-8" style={{ minWidth: 0 }}>
+                        <Avatar name={person?.name || u.email} color={person?.avatarColor} size={26} />
+                        <div style={{ minWidth: 0 }}>
+                          <div className="strong truncate">{person?.name || u.email}</div>
+                          <div className="tiny truncate" style={{ fontWeight: 500 }}>
+                            {u.email}
+                          </div>
+                        </div>
+                      </div>
+                      <Chip size="sm" tone={u.role === 'admin' ? 'primary' : u.role === 'leader' ? 'lilac' : 'outline'}>
+                        {u.role === 'admin' ? 'admin' : u.role === 'leader' ? 'líder' : 'voluntário'}
+                      </Chip>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           </div>

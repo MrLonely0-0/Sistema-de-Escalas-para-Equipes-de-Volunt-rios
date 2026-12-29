@@ -20,20 +20,31 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-A tela inicial é uma **landing page institucional da MEPB** (hero, recursos, louvor, cuidado, implantação, FAQ) e leva
-ao app em `/login`.
+A tela inicial é **login/cadastro** (`/`), com:
 
-No login há três perfis de demonstração — basta clicar para entrar:
+- **Entrar** por e-mail e senha (contas reais criadas pela liderança);
+- **Criar conta** — o cadastro cai na fila de aprovação da liderança;
+- **Solicitar acesso** — para quem já serve na igreja e ainda não tem login;
+- **Esqueci minha senha** — abre um pedido com protocolo, resolvido em *Configurações → Acessos*;
+- três **perfis de demonstração** para navegar sem cadastro.
 
-| Perfil | Pessoa | O que enxerga |
-| --- | --- | --- |
-| Administrador | Ana Clara Ribeiro | Tudo: escalas, pessoas, relatórios, configurações |
-| Líder de ministério | Mariana Prado | Escalas, pessoas e aprovações do ministério |
-| Voluntário | Rebeca Menezes | Minha agenda, disponibilidade, trocas, cuidado |
+| Perfil | Pessoa | E-mail / senha | O que enxerga |
+| --- | --- | --- | --- |
+| Administrador | Ana Clara Ribeiro | `ana.clara@mepb.org.br` · `mepb2027` | Tudo: escalas, pessoas, relatórios, configurações |
+| Líder de ministério | Mariana Prado | `mariana.prado@mepb.org.br` · `mepb2027` | Escalas, pessoas e aprovações do ministério |
+| Voluntário | Rebeca Menezes | `rebeca.menezes@mepb.org.br` · `mepb2027` | Minha agenda, disponibilidade, trocas, cuidado |
 
-Os dados são **persistidos no navegador** (`localStorage`) com dados de demonstração da igreja (MEPB, Recife),
-incluindo cultos passados, futuros, escalas, disponibilidade, trocas, repertório, humor e cadastros pendentes.
-Em *Configurações → Dados* é possível restaurar a demonstração.
+Os dados são **persistidos no navegador** (`localStorage`, chave `mepb.db.v4`) com dados de demonstração da igreja
+(MEPB, Recife), incluindo cultos passados, futuros, escalas, disponibilidade, trocas, repertório, humor, cadastros
+pendentes e pedidos de senha. Em *Configurações → Dados* é possível restaurar a demonstração.
+
+### Aparência e dispositivos
+
+- **Modo escuro** (claro / escuro / sistema) no topo do app e na tela de acesso, salvo por dispositivo.
+- **Responsivo de 320px a monitores ultrawide**: bottom nav no celular, sidebar no desktop, tabelas com rolagem
+  horizontal, alvos de toque ≥ 40px, inputs em 16px (sem zoom automático no iOS).
+- **Pensado para aparelho modesto**: sem bibliotecas de UI pesadas, blur e sombras desligados em telas pequenas,
+  respeito a `prefers-reduced-motion`.
 
 ---
 
@@ -70,7 +81,9 @@ Em *Configurações → Dados* é possível restaurar a demonstração.
 - **Trocas inteligentes**: candidatos filtrados por função aprovada e disponibilidade, aceite e aprovação do líder.
 
 ### 5. Comunicação e presença
-- **WhatsApp + push simulados** em publicações, lembretes de véspera e cobranças de disponibilidade.
+- **WhatsApp funcionando de graça**: o app monta a mensagem (escala, cobrança de disponibilidade, aprovação,
+  senha temporária) e abre o WhatsApp com o texto pronto via `wa.me` — sem servidor, sem custo e sem risco de
+  bloqueio do número. Detalhes e caminho para a Cloud API em [`docs/whatsapp.md`](docs/whatsapp.md).
 - **Check-in por QR Code** gerado por evento, com status presente/ausente e resumo.
 - Central de **notificações** com automações configuráveis.
 
@@ -107,7 +120,7 @@ Em *Configurações → Dados* é possível restaurar a demonstração.
 - **React 18 + TypeScript + Vite 5**
 - **React Router 6** (rotas protegidas)
 - **lucide-react** (ícones) e **qrcode** (QR Code de check-in)
-- **Vitest + Testing Library + jsdom** (smoke tests de todas as rotas)
+- **Vitest + Testing Library + jsdom** (smoke tests de todas as rotas + fluxos de acesso)
 - Sem MUI: CSS próprio, tokens e componentes leves
 
 ```
@@ -117,25 +130,27 @@ frontend/
 ├── vitest.config.ts
 └── src/
     ├── main.tsx / App.tsx          # rotas e providers
-    ├── styles/                     # tokens, global, landing
+    ├── styles/                     # tokens (claro/escuro), global, auth
     ├── lib/
-    │   ├── types.ts                # modelo de domínio
-    │   ├── seed.ts                 # igreja fictícia + geração de eventos
+    │   ├── types.ts                # modelo de domínio + acessos
+    │   ├── seed.ts                 # igreja de demonstração + eventos
     │   ├── store.tsx               # estado global, ações e persistência
+    │   ├── theme.tsx               # claro / escuro / sistema
+    │   ├── whatsapp.ts             # links, normalização e mensagens
     │   ├── scheduler.ts            # motor de escala, ranking e saúde
     │   └── utils.ts                # datas, formatação, export CSV
     ├── components/
     │   ├── ui/                     # botões, cards, modais, gráficos...
+    │   ├── WhatsAppSheet.tsx       # bandeja de envio de mensagens
     │   └── layout/AppShell.tsx     # sidebar, topbar, bottom nav
-    └── pages/                      # 22 telas (landing, login, app)
+    └── pages/                      # 22 telas (Auth + app)
 ```
 
 ### Rotas principais
 
 | Rota | Tela |
 | --- | --- |
-| `/` | Landing page |
-| `/login` | Login com perfis de demonstração |
+| `/` · `/login` | Login, criar conta, solicitar acesso e esqueci minha senha |
 | `/cadastro` | Formulário público de cadastro |
 | `/app` | Dashboard (líder) ou início (voluntário) |
 | `/app/escalas` | Grade mensal + escala automática |
@@ -148,7 +163,8 @@ frontend/
 | `/app/repertorio` | Louvor: repertório e cifras |
 | `/app/engajamento` · `/app/cuidado` | Gamificação e felicitômetro |
 | `/app/relatorios` · `/app/aniversariantes` | BI e relacionamento |
-| `/app/configuracoes` · `/app/notificacoes` · `/app/minha-agenda` | Configurações, central e agenda do voluntário |
+| `/app/configuracoes` | Igreja, automações, **Acessos** (solicitações e senhas), termo/LGPD, conta e dados |
+| `/app/notificacoes` · `/app/minha-agenda` | Central de notificações e agenda do voluntário |
 
 ---
 
@@ -156,48 +172,66 @@ frontend/
 
 ```bash
 cd frontend
-npm run test      # smoke tests de renderização (24 rotas/cenários)
+npm run test      # 24 rotas + 5 fluxos de acesso (login, cadastro, senha, tema)
 npm run build     # type-check + bundle de produção
 npm run preview   # servir o build
 ```
 
+O CI (`.github/workflows/deploy.yml`) roda o build a cada push na `main`.
+
 ---
 
-## 🔌 Integração com o backend
+## 🗄️ Banco de dados
 
-O app está com a camada de dados desacoplada em `src/lib/store.tsx`:
+O esquema PostgreSQL completo está em [`db/schema.sql`](db/schema.sql) — pronto para Supabase, Neon ou
+Postgres local:
 
-- Toda leitura vem de um objeto `DB` tipado (`src/lib/types.ts`).
-- Toda escrita passa por ações (`assign`, `approveVolunteer`, `setAvailability`, `generateSchedule`...).
-- A persistência atual é `localStorage` (`voluntar.db.v3`).
+- 25 tabelas multi-igreja (`churches` como raiz), chaves uuid, timestamps e triggers de `updated_at`;
+- **RLS** ligada em todas as tabelas, com funções `is_church_member()` / `is_church_manager()`;
+- RPC `request_access()` para o formulário público e o “solicitar acesso” rodarem sem login;
+- views `v_event_coverage` e `v_volunteer_load` para os relatórios;
+- `message_log` para auditar tudo que foi enviado pelo WhatsApp.
 
-Para conectar a API Django existente em `backend/`, basta substituir as ações por chamadas HTTP e o estado inicial por
-um `fetch` — nenhuma tela precisa mudar. O modelo de domínio já reflete as entidades necessárias
-(departamentos, funções, tags, times, voluntários, disponibilidade, templates, eventos, vagas, trocas, repertório,
-formulário, termo e configurações).
+Validado com o parser real do PostgreSQL (`pglast`).
 
-O backend Django/DRF continua versionado em `backend/` e os guias de deploy (`DEPLOY.md`, `render.yaml`,
-`docker-compose.yml`) seguem válidos para a API.
+### Onde hospedar (recomendação)
+
+| Peça | Serviço | Custo |
+| --- | --- | --- |
+| Site | **Vercel** (ou GitHub Pages já configurado) | grátis |
+| Banco + Auth + Storage | **Supabase** | grátis no tier inicial |
+| API futura (WhatsApp Cloud, cron) | **Render** ou **Fly.io** | grátis com limites |
+| E-mail | **Resend** / **Brevo** | grátis com limite diário |
+
+Passo a passo completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
+
+---
+
+## 🔌 Camada de dados e migração
+
+- Toda leitura vem de um objeto `DB` tipado (`src/lib/types.ts`); toda escrita passa por ações do `store.tsx`.
+- Hoje a persistência é `localStorage` (`mepb.db.v4`), com migração automática das chaves antigas.
+- O banco em `db/schema.sql` espelha o mesmo modelo: trocar o store por chamadas ao Supabase não muda nenhuma tela.
+- `docs/arquitetura.md` traz o mapa da migração e a nota sobre o `backend/` legado (não usado pela build atual).
 
 ---
 
 ## 🚀 Deploy
 
-- **GitHub Pages**: workflow em `.github/workflows/deploy.yml` (build com base `/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/`,
-  fallback SPA via `404.html`).
-- **Vercel/Netlify/Render**: build `npm run build` em `frontend/`, publicar `frontend/dist` com fallback de SPA.
-- **API**: `render.yaml` e `backend/Dockerfile` para o Django + Postgres.
+- **Vercel** (recomendado): root `frontend`, build `npm run build`, output `dist`, variáveis de `frontend/.env.example`.
+- **GitHub Pages**: workflow em `.github/workflows/deploy.yml` (fallback SPA via `404.html`).
+- **Netlify/Render**: build `npm run build` em `frontend/`, publicar `frontend/dist` com rewrite de SPA.
 
 ---
 
 ## 🗺️ Próximos passos sugeridos
 
-1. Trocar o `localStorage` pela API Django (auth JWT já implementada no backend).
-2. WhatsApp Cloud API + Web Push reais no lugar das notificações simuladas.
-3. Upload de foto e documentos dos voluntários.
-4. Regras de permissão por ministério no backend.
+1. Ligar o Supabase (Auth + Postgres) seguindo `docs/banco-e-deploy.md`.
+2. WhatsApp Cloud API quando o volume de avisos passar do que o modo link resolve (`docs/whatsapp.md`).
+3. Upload de foto dos voluntários no Storage.
+4. Push real (Web Push / FCM) no lugar das notificações internas.
 5. Exportação em PDF nativo e integração com Holyrics.
 
 ---
 
-Feito com cuidado para quem cuida de gente. 💜
+Feito com cuidado para quem cuida de gente.

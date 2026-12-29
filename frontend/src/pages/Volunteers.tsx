@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Mail, Plus, Search, SlidersHorizontal, Star, UserPlus, Users } from 'lucide-react';
+import { Check, Download, KeyRound, Mail, MessageCircle, Plus, Search, SlidersHorizontal, Star, UserPlus, Users } from 'lucide-react';
 import { useApp, useLookups } from '../lib/store';
+import { openWhatsApp } from '../lib/whatsapp';
 import { loadOf } from '../lib/scheduler';
 import { Avatar, Btn, Card, Chip, EmptyState, Field, Modal, PageHead, StatusBadge } from '../components/ui';
 import { colorFor, downloadFile, monthKey, todayISO, toCSV, todayISO as today } from '../lib/utils';
 import { Volunteer } from '../lib/types';
 
 export const Volunteers: React.FC = () => {
-  const { db, role, update, notify } = useApp();
+  const { db, role, update, notify, createVolunteer } = useApp();
   const look = useLookups();
   const nav = useNavigate();
   const isManager = role === 'admin' || role === 'leader';
@@ -18,6 +19,7 @@ export const Volunteers: React.FC = () => {
   const [status, setStatus] = useState('active');
   const [tag, setTag] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [credentials, setCredentials] = useState<null | { name: string; email: string; phone: string; password: string }>(null);
   const [form, setForm] = useState({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0].id, roleId: '', tagIds: [] as string[] });
 
   const load = loadOf(db, monthKey(todayISO()));
@@ -81,11 +83,10 @@ export const Volunteers: React.FC = () => {
       absences: 0,
       swapsCovered: 0,
     };
-    update((draft) => {
-      draft.volunteers.push(v);
-    });
+    const res = createVolunteer(v);
     setAddOpen(false);
-    notify('Voluntário cadastrado', 'success');
+    setCredentials({ name: v.name, email: res.email, phone: v.phone, password: res.tempPassword });
+    notify('Voluntário cadastrado com acesso liberado', 'success');
     setForm({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0].id, roleId: '', tagIds: [] });
   };
 
@@ -327,6 +328,70 @@ export const Volunteers: React.FC = () => {
             <Mail size={13} /> Um convite com o termo de voluntariado será enviado por e-mail.
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={!!credentials}
+        onClose={() => setCredentials(null)}
+        title="Acesso criado"
+        subtitle="Envie o e-mail e a senha temporária para a pessoa entrar no app."
+      >
+        {credentials && (
+          <div className="col gap-12" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-start',
+                background: 'var(--success-bg)',
+                color: 'var(--success)',
+                padding: '10px 12px',
+                borderRadius: 12,
+                fontSize: 12.5,
+                lineHeight: 1.55,
+              }}
+            >
+              <Check size={16} />
+              <span>
+                <strong>{credentials.name}</strong> já pode fazer login. No primeiro acesso, peça para trocar a senha em
+                Configurações → Minha conta.
+              </span>
+            </div>
+            <div className="grid c2" style={{ gap: 12 }}>
+              <Field label="E-mail de acesso">
+                <input className="input" readOnly value={credentials.email} onFocus={(e) => e.currentTarget.select()} />
+              </Field>
+              <Field label="Senha temporária">
+                <input className="input" readOnly value={credentials.password} onFocus={(e) => e.currentTarget.select()} />
+              </Field>
+            </div>
+            <div className="row gap-8 wrap">
+              <Btn
+                variant="outline"
+                icon={<MessageCircle size={15} />}
+                onClick={() =>
+                  openWhatsApp(
+                    credentials.phone,
+                    `Olá, ${credentials.name.split(' ')[0]}! Seu acesso ao app da MEPB está pronto.\n\nE-mail: ${credentials.email}\nSenha temporária: ${credentials.password}\n\nEntre em ${window.location.origin} e troque a senha em Configurações → Minha conta.`,
+                  )
+                }
+                disabled={!credentials.phone}
+              >
+                Enviar no WhatsApp
+              </Btn>
+              <Btn
+                variant="primary"
+                icon={<KeyRound size={15} />}
+                onClick={() => {
+                  navigator.clipboard?.writeText(`E-mail: ${credentials.email} | Senha: ${credentials.password}`);
+                  notify('Credenciais copiadas', 'success');
+                }}
+              >
+                Copiar credenciais
+              </Btn>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

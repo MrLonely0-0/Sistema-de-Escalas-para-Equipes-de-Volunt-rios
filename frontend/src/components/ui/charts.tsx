@@ -44,7 +44,7 @@ export const TrendChart: React.FC<{
         <path d={area} fill={`url(#grad-${color.replace('#', '')})`} />
         <path d={path} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         {pts.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="1.6" fill="#fff" stroke={color} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+          <circle key={i} cx={x} cy={y} r="1.6" fill="var(--surface)" stroke={color} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       {labels && (

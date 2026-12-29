@@ -21,6 +21,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { useApp, useLookups } from '../lib/store';
+import { isValidPhone, messageGeneric, openWhatsApp } from '../lib/whatsapp';
 import { loadOf } from '../lib/scheduler';
 import { Avatar, Btn, Card, Chip, EmptyState, Field, Modal, ProgressBar, SectionTitle, StatCard, StatusBadge, Tabs } from '../components/ui';
 import { TrendChart, MoodDots, RankBars } from '../components/ui/charts';
@@ -127,7 +128,22 @@ export const VolunteerProfile: React.FC = () => {
                   Editar
                 </Btn>
               )}
-              <Btn variant="primary" icon={<MessageCircle size={15} />} onClick={() => notify(`Mensagem enviada para ${vol.name.split(' ')[0]} no WhatsApp`, 'success')}>
+              <Btn
+                variant="primary"
+                icon={<MessageCircle size={15} />}
+                onClick={() =>
+                  isValidPhone(vol.phone)
+                    ? openWhatsApp(
+                        vol.phone,
+                        messageGeneric(
+                          vol.name,
+                          `Passando para lembrar do seu próximo culto e confirmar sua disponibilidade no app. Qualquer coisa, me chama por aqui!`,
+                          db.settings,
+                        ),
+                      )
+                    : notify('Este voluntário não tem WhatsApp cadastrado', 'danger')
+                }
+              >
                 Mensagem
               </Btn>
             </div>

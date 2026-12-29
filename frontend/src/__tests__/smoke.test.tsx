@@ -32,7 +32,7 @@ describe('rotas renderizam', () => {
   beforeEach(() => {
     cleanup();
     localStorage.clear();
-    localStorage.setItem('voluntar.session.v1', JSON.stringify({ role: 'admin', volunteerId: 'vol_1' }));
+    localStorage.setItem('mepb.session.v1', JSON.stringify({ role: 'admin', volunteerId: 'vol_1' }));
   });
 
   routes.forEach((route) => {
@@ -45,10 +45,10 @@ describe('rotas renderizam', () => {
   });
 
   it('renderiza detalhe de evento e perfil', async () => {
-    const db = JSON.parse(localStorage.getItem('voluntar.db.v3') || 'null');
+    const db = JSON.parse(localStorage.getItem('mepb.db.v4') || 'null');
     render(<App />);
-    await waitFor(() => expect(localStorage.getItem('voluntar.db.v3')).toBeTruthy());
-    const seeded = JSON.parse(localStorage.getItem('voluntar.db.v3')!);
+    await waitFor(() => expect(localStorage.getItem('mepb.db.v4')).toBeTruthy());
+    const seeded = JSON.parse(localStorage.getItem('mepb.db.v4')!);
     const eventId = seeded.events[0].id;
     cleanup();
     window.history.pushState({}, '', `/app/eventos/${eventId}`);
@@ -62,7 +62,7 @@ describe('rotas renderizam', () => {
   });
 
   it('painel do voluntário', async () => {
-    localStorage.setItem('voluntar.session.v1', JSON.stringify({ role: 'volunteer', volunteerId: 'vol_5' }));
+    localStorage.setItem('mepb.session.v1', JSON.stringify({ role: 'volunteer', volunteerId: 'vol_5' }));
     window.history.pushState({}, '', '/app');
     const { container } = render(<App />);
     await waitFor(() => expect(container.textContent).toContain('Minha próxima escala'));
