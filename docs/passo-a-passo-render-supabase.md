@@ -361,6 +361,8 @@ O Render free dorme após ~15 min sem requisições. Para a sessão do WhatsApp 
 
 | Sintoma | Causa provável | Solução |
 | :--- | :--- | :--- |
+| **`failed to read dockerfile: open Dockerfile: no such file or directory`** | o serviço é **Web Service / Docker** e o *Root Directory* está vazio (sem Dockerfile na raiz) | duas saídas: **(a)** Settings → **Root Directory** = `frontend` → Save → Manual Deploy; ou **(b)** criar um **Static Site** (recomendado). O repositório também ganhou um `Dockerfile` na raiz, então um novo deploy já funciona |
+| **Banner "free instance will spin down with inactivity"** | é um **Web Service** (dorme ~15 min) | para o app use Static Site; o aviso é normal só no serviço de WhatsApp |
 | **`syntax error at or near "limit"`** (linha ~863) | arquivo antigo, de antes da correção | use o **`01-supabase-setup.sql` atual** desta pasta (corrigido em 29/12). O erro ficou dentro da função e nada ficou pela metade: rode o arquivo novo inteiro |
 | **`invalid input syntax for type uuid: ""`** | mesma coisa (arquivo antigo) | idem — o arquivo atual já corrige |
 | App abre em **modo demonstração** | `VITE_SUPABASE_URL`/`ANON_KEY` vazias ou site não rebuildado | confira as 2 variáveis e faça **Clear build cache & deploy** |

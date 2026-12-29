@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+backend
+supabase
+docs
+db
+whatsapp
+**/.env
+**/.env.local
+**/*.log
