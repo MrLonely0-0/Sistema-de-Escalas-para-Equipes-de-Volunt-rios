@@ -119,3 +119,15 @@ pg_dump "$DATABASE_URL" --data-only --table=churches --table=departments -f dado
 
 No Supabase, o plano gratuito **não tem backup automático** — agende esse `pg_dump` (cron local ou GitHub
 Action) e guarde o arquivo fora do repositório. Detalhes em [`docs/banco-e-deploy.md`](../docs/banco-e-deploy.md).
+
+## Validar antes de subir
+
+```bash
+pip install --break-system-packages pgserver "psycopg[binary]"
+python3 db/validate-local.py
+```
+
+Sobe um Postgres local com os stubs do Supabase, roda o setup **duas vezes**
+(idempotência), o primeiro acesso e exercita `bootstrap_state`, `save_state`,
+`sync_access_requests` e `request_access`. Pega erro que o parser sozinho não pega
+(`coalesce(uuid, '')`, `limit` dentro de `jsonb_agg`, coluna ambígua etc.).
