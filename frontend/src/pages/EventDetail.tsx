@@ -927,13 +927,15 @@ export const EventDetail: React.FC = () => {
         subtitle={`${event.title} · ${event.date.split('-').reverse().join('/')} às ${event.startTime}`}
         recipients={Array.from(new Set(event.slots.filter((s) => s.volunteerId).map((s) => s.volunteerId!))).map(
           (vid) => {
-            const person = db.volunteers.find((v) => v.id === vid)!;
-            const slot = event.slots.find((s) => s.volunteerId === vid)!;
-            const roleName = look.role(slot.roleId)?.name || 'equipe';
+            const person =
+              db.volunteers.find((v) => v.id === vid) ||
+              ({ id: vid, name: 'Voluntário', email: '', phone: '' } as (typeof db.volunteers)[number]);
+            const slot = event.slots.find((s) => s.volunteerId === vid);
+            const roleName = slot ? look.role(slot.roleId)?.name || 'equipe' : 'equipe';
             return {
               id: vid,
-              name: person?.name || 'Voluntário',
-              phone: person?.phone,
+              name: person.name,
+              phone: person.phone,
               detail: roleName,
               message: messageSchedule(person, event, roleName, db.settings),
             };
