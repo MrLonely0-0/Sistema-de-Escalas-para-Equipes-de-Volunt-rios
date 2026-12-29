@@ -368,7 +368,7 @@ O Render free dorme após ~15 min sem requisições. Para a sessão do WhatsApp 
 | **`invalid input syntax for type uuid: ""`** | mesma coisa (arquivo antigo) | idem — o arquivo atual já corrige |
 | App abre em **modo demonstração** | `VITE_SUPABASE_URL`/`ANON_KEY` vazias ou site não rebuildado | confira as 2 variáveis e faça **Clear build cache & deploy** |
 | **404** ao recarregar uma página interna | falta o rewrite | passo 2.4 (`/*` → `/index.html`) |
-| **Invalid login credentials** | usuário não confirmado / senha errada | recrie o usuário com **Auto Confirm** (passo 1.3) |
+| **E-mail ou senha incorretos** | conta não existe nesse projeto / senha diferente / não confirmada | 1) confira em **Authentication → Users** se o e-mail está lá; 2) se estiver, rode **`db/reset-senha.sql`** no SQL Editor (define a senha e confirma a conta); 3) confirme que o `VITE_SUPABASE_URL` do Render é do **mesmo projeto** (`supabase.com/dashboard/project/<ref>`) |
 | **Igreja "mepb" não encontrada** | SQL `01` não rodou ou slug errado | rode o `01` e confira `VITE_CHURCH_SLUG=mepb` |
 | Login funciona mas não aparece nada | RLS sem vínculo | rode o `02` de novo (ele corrige o vínculo do master) |
 | **Não consigo aprovar solicitações** | papel diferente de ADM Master/ADM | confira em **Configurações → Pessoas com acesso** |

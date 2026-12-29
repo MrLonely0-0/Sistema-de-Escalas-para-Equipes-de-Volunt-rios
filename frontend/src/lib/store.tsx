@@ -475,7 +475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (error || !data.user) {
           const message =
             error?.message?.toLowerCase().includes('invalid login')
-              ? 'E-mail ou senha incorretos.'
+              ? 'E-mail ou senha incorretos. Confira no Supabase (Authentication → Users) se esta conta existe, está confirmada e se a senha é a mesma que você digitou.'
               : error?.message?.toLowerCase().includes('email not confirmed')
                 ? 'Confirme seu e-mail antes de entrar (ou fale com a liderança).'
                 : (error?.message ?? 'Não foi possível entrar.');

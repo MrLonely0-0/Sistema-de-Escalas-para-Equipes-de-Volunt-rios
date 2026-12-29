@@ -131,3 +131,10 @@ Sobe um Postgres local com os stubs do Supabase, roda o setup **duas vezes**
 (idempotência), o primeiro acesso e exercita `bootstrap_state`, `save_state`,
 `sync_access_requests` e `request_access`. Pega erro que o parser sozinho não pega
 (`coalesce(uuid, '')`, `limit` dentro de `jsonb_agg`, coluna ambígua etc.).
+
+## Problemas de login
+
+`db/reset-senha.sql` define a senha de um e-mail existente em `auth.users` e confirma
+a conta (usa `pgcrypto`, já instalado no Supabase). Troque o e-mail e a senha no topo
+do bloco e rode no **SQL Editor**. É o caminho mais rápido quando o app responde
+*"E-mail ou senha incorretos"*.
