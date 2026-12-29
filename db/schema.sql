@@ -703,11 +703,11 @@ begin
         'icon', d.icon,
         'description', coalesce(d.description, ''),
         'color', d.color,
-        'leaderId', coalesce((
+        'leaderId', (
           select v.id from department_leaders dl
           join volunteers v on v.id = dl.volunteer_id
           where dl.department_id = d.id limit 1
-        ), ''),
+        ),
         'leaderIds', coalesce((
           select jsonb_agg(dl.volunteer_id) from department_leaders dl where dl.department_id = d.id
         ), '[]'::jsonb),
@@ -846,19 +846,31 @@ begin
       from availabilities a where a.church_id = c.id
     ), '[]'::jsonb),
     'notifications', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', n.id, 'title', n.title, 'body', n.body,
-        'at', n.created_at, 'read', n.read_at is not null, 'kind', n.kind
-      ) order by n.created_at desc limit 200)
-      from notifications n where n.church_id = c.id
+      select jsonb_agg(recent.item)
+      from (
+        select jsonb_build_object(
+          'id', n.id, 'title', n.title, 'body', n.body,
+          'at', n.created_at, 'read', n.read_at is not null, 'kind', n.kind
+        ) as item
+        from notifications n
+        where n.church_id = c.id
+        order by n.created_at desc
+        limit 200
+      ) recent
     ), '[]'::jsonb),
     'accessRequests', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', ar.id, 'name', ar.name, 'email', ar.email::text, 'phone', ar.phone,
-        'departmentId', ar.department_id, 'message', ar.message,
-        'status', ar.status, 'createdAt', ar.created_at
-      ) order by ar.created_at desc limit 200)
-      from access_requests ar where ar.church_id = c.id
+      select jsonb_agg(recent.item)
+      from (
+        select jsonb_build_object(
+          'id', ar.id, 'name', ar.name, 'email', ar.email::text, 'phone', ar.phone,
+          'departmentId', ar.department_id, 'message', ar.message,
+          'status', ar.status, 'createdAt', ar.created_at
+        ) as item
+        from access_requests ar
+        where ar.church_id = c.id
+        order by ar.created_at desc
+        limit 200
+      ) recent
     ), '[]'::jsonb),
     'users', '[]'::jsonb,
     'passwordResets', '[]'::jsonb,
@@ -913,18 +925,23 @@ begin
     raise exception 'sem permissão para ver as solicitações desta igreja';
   end if;
   return coalesce((
-    select jsonb_agg(jsonb_build_object(
-      'id', ar.id,
-      'name', ar.name,
-      'email', ar.email::text,
-      'phone', ar.phone,
-      'departmentId', ar.department_id,
-      'message', ar.message,
-      'status', ar.status,
-      'createdAt', ar.created_at
-    ) order by ar.created_at desc limit 200)
-    from access_requests ar
-    where ar.church_id = p_church and ar.status = 'pending'
+    select jsonb_agg(recent.item)
+    from (
+      select jsonb_build_object(
+        'id', ar.id,
+        'name', ar.name,
+        'email', ar.email::text,
+        'phone', ar.phone,
+        'departmentId', ar.department_id,
+        'message', ar.message,
+        'status', ar.status,
+        'createdAt', ar.created_at
+      ) as item
+      from access_requests ar
+      where ar.church_id = p_church and ar.status = 'pending'
+      order by ar.created_at desc
+      limit 200
+    ) recent
   ), '[]'::jsonb);
 end;
 $$ language plpgsql security definer;

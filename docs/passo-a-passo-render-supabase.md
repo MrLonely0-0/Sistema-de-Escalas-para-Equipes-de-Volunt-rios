@@ -55,7 +55,9 @@ Tempo estimado: **25 a 35 minutos**. Custo nesse cenário: **R$ 0**.
    e os dados iniciais da igreja `mepb` — departamentos, cultos e equipes.)
 
 > Se aparecer erro em vermelho, copie a mensagem e me mande. O arquivo é idempotente:
-> pode rodar de novo sem duplicar dados.
+> pode rodar de novo sem duplicar dados — inclusive **depois de um erro no meio**. Se você
+> já colou uma versão anterior (que falhava em `near "limit"`), basta colar a versão atual
+> do arquivo e rodar: ela completa o que faltou e não duplica nada.
 
 ### 1.3 Criar a conta do ADM Master
 
@@ -334,6 +336,8 @@ O Render free dorme após ~15 min sem requisições. Para a sessão do WhatsApp 
 
 | Sintoma | Causa provável | Solução |
 | :--- | :--- | :--- |
+| **`syntax error at or near "limit"`** (linha ~863) | arquivo antigo, de antes da correção | use o **`01-supabase-setup.sql` atual** desta pasta (corrigido em 29/12). O erro ficou dentro da função e nada ficou pela metade: rode o arquivo novo inteiro |
+| **`invalid input syntax for type uuid: ""`** | mesma coisa (arquivo antigo) | idem — o arquivo atual já corrige |
 | App abre em **modo demonstração** | `VITE_SUPABASE_URL`/`ANON_KEY` vazias ou site não rebuildado | confira as 2 variáveis e faça **Clear build cache & deploy** |
 | **404** ao recarregar uma página interna | falta o rewrite | passo 2.4 (`/*` → `/index.html`) |
 | **Invalid login credentials** | usuário não confirmado / senha errada | recrie o usuário com **Auto Confirm** (passo 1.3) |
@@ -372,6 +376,7 @@ O Render free dorme após ~15 min sem requisições. Para a sessão do WhatsApp 
 | `LEIA-ME.md` | pasta do Drive | resumo dos dois arquivos |
 | `PASSO-A-PASSO-RENDER-E-SUPABASE.md` | pasta do Drive | este guia |
 | `db/para-colar/` | repositório | mesmos SQL, versionados |
+| `db/validate-local.py` | repositório | roda o SQL num Postgres de verdade antes de mandar para o Supabase |
 | `frontend/Dockerfile` · `frontend/nginx.conf` | repositório | plano B (Web Service Docker) |
 | `whatsapp/Dockerfile` | repositório | serviço de WhatsApp em Docker |
 | `docs/banco-e-deploy.md` | repositório | referência técnica do banco |
