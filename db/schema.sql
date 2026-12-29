@@ -596,3 +596,491 @@ group by v.id, v.church_id, v.name, date_trunc('month', e.event_date);
 --
 --   ou rode db/seed.sql, que já cria a igreja, os ministérios, as funções e os modelos de culto.
 -- ============================================================================
+
+-- ============================================================================
+-- 11. MODO NUVEM (ponte)
+-- ----------------------------------------------------------------------------
+-- O app guarda o estado de trabalho da igreja em `church_state.data` (JSONB),
+-- com controle de versão. Assim todas as telas continuam funcionando iguais,
+-- mas os dados passam a ser compartilhados entre dispositivos e usuários.
+-- As tabelas normalizadas continuam sendo a fonte para relatórios e para a
+-- migração definitiva (ver docs/banco-e-deploy.md).
+-- ============================================================================
+
+create table if not exists church_state (
+  church_id  uuid primary key references churches(id) on delete cascade,
+  data       jsonb not null default '{}'::jsonb,
+  version    integer not null default 1,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references volunteers(id) on delete set null
+);
+
+alter table church_state enable row level security;
+
+drop policy if exists church_state_read on church_state;
+create policy church_state_read on church_state
+  for select to authenticated using (is_church_member(church_id));
+
+drop policy if exists church_state_insert on church_state;
+create policy church_state_insert on church_state
+  for insert to authenticated with check (is_church_member(church_id));
+
+drop policy if exists church_state_update on church_state;
+create policy church_state_update on church_state
+  for update to authenticated using (is_church_member(church_id)) with check (is_church_member(church_id));
+
+-- sessão do WhatsApp (Baileys) e metadados do serviço — só service_role acessa
+create table if not exists whatsapp_session (
+  id         text primary key,
+  church_id  uuid references churches(id) on delete cascade,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table whatsapp_session enable row level security;
+
+-- cada pessoa pode ler o próprio vínculo; ADM/Master administram os vínculos
+drop policy if exists memberships_self on memberships;
+create policy memberships_self on memberships
+  for select to authenticated using (user_id = auth.uid() or is_church_admin(church_id));
+
+drop policy if exists memberships_manage on memberships;
+create policy memberships_manage on memberships
+  for all to authenticated
+  using (is_church_admin(church_id))
+  with check (is_church_admin(church_id));
+
+-- ADM/líder leem as solicitações de acesso (para a triagem no app)
+drop policy if exists access_requests_read on access_requests;
+create policy access_requests_read on access_requests
+  for select to authenticated using (is_church_manager(church_id));
+
+-- ---------------------------------------------------------------------------
+-- RPC: igreja pelo slug (usado no cadastro público, antes do login)
+-- ---------------------------------------------------------------------------
+create or replace function public.church_by_slug(p_slug text)
+returns uuid as $$
+  select id from churches where slug = p_slug limit 1;
+$$ language sql security definer stable;
+
+grant execute on function public.church_by_slug(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC: estado inicial da igreja a partir das tabelas normalizadas
+-- ---------------------------------------------------------------------------
+create or replace function public.bootstrap_state(p_church uuid)
+returns jsonb as $$
+declare
+  result jsonb;
+begin
+  if not is_church_member(p_church) then
+    raise exception 'sem acesso a esta igreja';
+  end if;
+
+  select jsonb_build_object(
+    'version', 4,
+    'settings', jsonb_build_object(
+      'name', c.name,
+      'city', coalesce(c.city, ''),
+      'timezone', c.timezone,
+      'whatsappNumber', coalesce(c.whatsapp_number, ''),
+      'whatsappSignature', coalesce(c.whatsapp_signature, 'Equipe MEPB · Voluntários'),
+      'whatsappMode', c.whatsapp_mode,
+      'whatsappEnabled', true,
+      'pushEnabled', true,
+      'reminderHours', 24,
+      'availabilityWindowDays', 10,
+      'autoScheduleBalance', 60,
+      'requireApproval', true,
+      'checkinRadius', 200,
+      'autoRemind', true,
+      'remindOnEventDay', true,
+      'remindTime', '09:00'
+    ),
+    'departments', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', d.id,
+        'name', d.name,
+        'icon', d.icon,
+        'description', coalesce(d.description, ''),
+        'color', d.color,
+        'leaderId', coalesce((
+          select v.id from department_leaders dl
+          join volunteers v on v.id = dl.volunteer_id
+          where dl.department_id = d.id limit 1
+        ), ''),
+        'leaderIds', coalesce((
+          select jsonb_agg(dl.volunteer_id) from department_leaders dl where dl.department_id = d.id
+        ), '[]'::jsonb),
+        'active', d.active,
+        'createdAt', d.created_at
+      ) order by d.name)
+      from departments d where d.church_id = c.id
+    ), '[]'::jsonb),
+    'roles', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', r.id,
+        'departmentId', r.department_id,
+        'name', r.name,
+        'parentId', r.parent_id,
+        'description', coalesce(r.description, ''),
+        'requirements', to_jsonb(r.requirements),
+        'color', r.color,
+        'active', r.active
+      ) order by r.name)
+      from role_functions r where r.church_id = c.id
+    ), '[]'::jsonb),
+    'tags', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'name', t.name, 'color', t.color, 'group', t.tag_group
+      ) order by t.name)
+      from tags t where t.church_id = c.id
+    ), '[]'::jsonb),
+    'templates', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', tpl.id,
+        'name', tpl.name,
+        'departmentIds', coalesce((
+          select jsonb_agg(distinct ts.department_id) from template_slots ts where ts.template_id = tpl.id
+        ), '[]'::jsonb),
+        'slots', coalesce((
+          select jsonb_agg(jsonb_build_object('roleId', ts.role_id, 'quantity', ts.quantity))
+          from template_slots ts where ts.template_id = tpl.id
+        ), '[]'::jsonb),
+        'startTime', to_char(tpl.start_time, 'HH24:MI'),
+        'endTime', to_char(tpl.end_time, 'HH24:MI'),
+        'weekday', tpl.weekday,
+        'recurrence', case
+          when tpl.weekday is null then 'Evento especial'
+          else (array['Domingos','Segundas','Terças','Quartas','Quintas','Sextas','Sábados'])[tpl.weekday + 1]
+               || ' · ' || to_char(tpl.start_time, 'HH24"h"MI')
+        end,
+        'notes', coalesce(tpl.notes, '')
+      ) order by tpl.name)
+      from event_templates tpl where tpl.church_id = c.id
+    ), '[]'::jsonb),
+    'events', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', e.id,
+        'templateId', e.template_id,
+        'title', e.title,
+        'date', to_char(e.event_date, 'YYYY-MM-DD'),
+        'startTime', to_char(e.start_time, 'HH24:MI'),
+        'endTime', to_char(e.end_time, 'HH24:MI'),
+        'location', coalesce(e.location, ''),
+        'status', e.status,
+        'departmentIds', coalesce((
+          select jsonb_agg(distinct s.department_id) from event_slots s where s.event_id = e.id
+        ), '[]'::jsonb),
+        'slots', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'id', s.id,
+            'roleId', s.role_id,
+            'departmentId', s.department_id,
+            'volunteerId', s.volunteer_id,
+            'status', s.status,
+            'confirmedAt', s.confirmed_at,
+            'checkedInAt', s.checked_in_at
+          ))
+          from event_slots s where s.event_id = e.id
+        ), '[]'::jsonb),
+        'runSheet', '[]'::jsonb,
+        'setlist', '[]'::jsonb,
+        'notes', coalesce(e.notes, ''),
+        'isSpecial', e.is_special
+      ) order by e.event_date, e.start_time)
+      from events e
+      where e.church_id = c.id and e.event_date >= current_date - 30
+    ), '[]'::jsonb),
+    'volunteers', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', v.id,
+        'name', v.name,
+        'email', coalesce(v.email::text, ''),
+        'phone', coalesce(v.phone, ''),
+        'birthDate', coalesce(to_char(v.birth_date, 'YYYY-MM-DD'), ''),
+        'city', coalesce(v.city, ''),
+        'avatarColor', coalesce(v.avatar_color, '#0A4E50'),
+        'photo', v.photo_url,
+        'status', v.status,
+        'departmentIds', coalesce((
+          select jsonb_agg(vd.department_id) from volunteer_departments vd where vd.volunteer_id = v.id
+        ), '[]'::jsonb),
+        'roles', coalesce((
+          select jsonb_agg(jsonb_build_object('roleId', vr.role_id, 'level', vr.level))
+          from volunteer_roles vr where vr.volunteer_id = v.id
+        ), '[]'::jsonb),
+        'tagIds', coalesce((
+          select jsonb_agg(vt.tag_id) from volunteer_tags vt where vt.volunteer_id = v.id
+        ), '[]'::jsonb),
+        'teamIds', coalesce((
+          select jsonb_agg(tm.team_id) from team_members tm where tm.volunteer_id = v.id
+        ), '[]'::jsonb),
+        'baptized', v.baptized,
+        'memberSince', coalesce(to_char(v.member_since, 'YYYY-MM-DD'), ''),
+        'cellGroup', coalesce(v.cell_group, ''),
+        'instruments', to_jsonb(v.instruments),
+        'notes', coalesce(v.notes, ''),
+        'joinedAt', to_char(v.joined_at, 'YYYY-MM-DD'),
+        'points', v.points,
+        'medals', to_jsonb(v.medals),
+        'moodHistory', coalesce((
+          select jsonb_agg(jsonb_build_object('score', m.score, 'note', m.note, 'at', m.created_at) order by m.created_at)
+          from mood_entries m where m.volunteer_id = v.id
+        ), '[]'::jsonb),
+        'checkIns', v.check_ins,
+        'absences', v.absences,
+        'swapsCovered', v.swaps_covered
+      ) order by v.name)
+      from volunteers v where v.church_id = c.id
+    ), '[]'::jsonb),
+    'availability', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', a.id,
+        'volunteerId', a.volunteer_id,
+        'month', to_char(a.month, 'YYYY-MM'),
+        'blockedDates', to_jsonb(a.blocked_dates),
+        'periods', to_jsonb(a.periods),
+        'submittedAt', a.submitted_at,
+        'note', a.note
+      ))
+      from availabilities a where a.church_id = c.id
+    ), '[]'::jsonb),
+    'notifications', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', n.id, 'title', n.title, 'body', n.body,
+        'at', n.created_at, 'read', n.read_at is not null, 'kind', n.kind
+      ) order by n.created_at desc limit 200)
+      from notifications n where n.church_id = c.id
+    ), '[]'::jsonb),
+    'accessRequests', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', ar.id, 'name', ar.name, 'email', ar.email::text, 'phone', ar.phone,
+        'departmentId', ar.department_id, 'message', ar.message,
+        'status', ar.status, 'createdAt', ar.created_at
+      ) order by ar.created_at desc limit 200)
+      from access_requests ar where ar.church_id = c.id
+    ), '[]'::jsonb),
+    'users', '[]'::jsonb,
+    'passwordResets', '[]'::jsonb,
+    'teams', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', tm.id, 'departmentId', tm.department_id, 'name', tm.name, 'note', coalesce(tm.note, ''),
+        'members', coalesce((
+          select jsonb_agg(mem.volunteer_id) from team_members mem where mem.team_id = tm.id
+        ), '[]'::jsonb)
+      ) order by tm.name)
+      from teams tm where tm.church_id = c.id
+    ), '[]'::jsonb),
+    'songs', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', s.id, 'title', s.title, 'artist', coalesce(s.artist, ''),
+        'key', coalesce(s.song_key, ''), 'bpm', coalesce(s.bpm, 0),
+        'spotify', s.spotify, 'deezer', s.deezer, 'cifra', s.cifra,
+        'lyrics', s.lyrics, 'duration', s.duration
+      ) order by s.title)
+      from songs s where s.church_id = c.id
+    ), '[]'::jsonb),
+    'swaps', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', s.id, 'eventId', s.event_id, 'slotId', s.slot_id,
+        'requesterId', s.requester_id, 'roleId', s.role_id,
+        'reason', coalesce(s.reason, ''), 'status', s.status, 'createdAt', s.created_at,
+        'candidates', coalesce((
+          select jsonb_agg(sc.volunteer_id) from swap_candidates sc where sc.swap_id = s.id
+        ), '[]'::jsonb),
+        'acceptedBy', s.accepted_by, 'resolvedAt', s.resolved_at
+      ))
+      from swaps s where s.church_id = c.id
+    ), '[]'::jsonb)
+  )
+  into result
+  from churches c
+  where c.id = p_church;
+
+  return result;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.bootstrap_state(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC: solicitações pendentes/decididas (a triagem precisa ver quem se cadastrou)
+-- ---------------------------------------------------------------------------
+create or replace function public.sync_access_requests(p_church uuid)
+returns jsonb as $$
+begin
+  if not is_church_manager(p_church) then
+    raise exception 'sem permissão para ver as solicitações desta igreja';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', ar.id,
+      'name', ar.name,
+      'email', ar.email::text,
+      'phone', ar.phone,
+      'departmentId', ar.department_id,
+      'message', ar.message,
+      'status', ar.status,
+      'createdAt', ar.created_at
+    ) order by ar.created_at desc limit 200)
+    from access_requests ar
+    where ar.church_id = p_church and ar.status = 'pending'
+  ), '[]'::jsonb);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.sync_access_requests(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC: grava o estado com controle de versão (evita sobrescrever alterações)
+-- ---------------------------------------------------------------------------
+create or replace function public.save_state(p_church uuid, p_data jsonb, p_version integer)
+returns integer as $$
+declare
+  v_new integer;
+begin
+  if not is_church_member(p_church) then
+    raise exception 'sem acesso a esta igreja';
+  end if;
+
+  update church_state
+     set data = p_data,
+         version = version + 1,
+         updated_at = now(),
+         updated_by = (select id from volunteers where user_id = auth.uid() limit 1)
+   where church_id = p_church and version = p_version
+   returning version into v_new;
+
+  if v_new is null then
+    raise exception 'outra pessoa salvou antes de você' using errcode = '40001';
+  end if;
+
+  return v_new;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.save_state(uuid, jsonb, integer) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC: aprovação de acesso (cria vínculo + voluntário, ou reaproveita)
+-- ---------------------------------------------------------------------------
+create or replace function public.approve_access(p_request uuid, p_role text default 'volunteer')
+returns uuid as $$
+declare
+  req     access_requests;
+  v_user  uuid;
+  v_vol   uuid;
+begin
+  select * into req from access_requests where id = p_request;
+  if not found then
+    raise exception 'solicitação não encontrada';
+  end if;
+  if not is_church_manager(req.church_id) then
+    raise exception 'sem permissão para aprovar nesta igreja';
+  end if;
+  if p_role not in ('master', 'admin', 'leader', 'volunteer') then
+    raise exception 'papel inválido: %', p_role;
+  end if;
+
+  select id into v_user from auth.users where lower(email) = lower(req.email) limit 1;
+
+  select id into v_vol from volunteers
+   where church_id = req.church_id and lower(email::text) = lower(req.email) limit 1;
+
+  if v_vol is null then
+    insert into volunteers (church_id, user_id, name, email, phone, status, joined_at)
+    values (req.church_id, v_user, req.name, req.email, req.phone, 'active', now())
+    returning id into v_vol;
+  else
+    update volunteers
+       set user_id = coalesce(v_user, user_id),
+           status = 'active',
+           name = case when req.name is null or req.name = '' then name else req.name end
+     where id = v_vol;
+  end if;
+
+  if req.department_id is not null then
+    insert into volunteer_departments (volunteer_id, department_id)
+    values (v_vol, req.department_id)
+    on conflict do nothing;
+  end if;
+
+  if v_user is not null then
+    insert into memberships (church_id, user_id, volunteer_id, role)
+    values (req.church_id, v_user, v_vol, p_role)
+    on conflict (church_id, user_id)
+    do update set role = excluded.role, volunteer_id = excluded.volunteer_id, active = true;
+  end if;
+
+  update access_requests
+     set status = 'approved', decided_at = now(),
+         decided_by = (select id from volunteers where user_id = auth.uid() limit 1)
+   where id = p_request;
+
+  return v_vol;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.approve_access(uuid, text) to authenticated;
+
+create or replace function public.reject_access(p_request uuid)
+returns void as $$
+declare
+  req access_requests;
+begin
+  select * into req from access_requests where id = p_request;
+  if not found then
+    raise exception 'solicitação não encontrada';
+  end if;
+  if not is_church_manager(req.church_id) then
+    raise exception 'sem permissão';
+  end if;
+  update access_requests
+     set status = 'rejected', decided_at = now(),
+         decided_by = (select id from volunteers where user_id = auth.uid() limit 1)
+   where id = p_request;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.reject_access(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Storage: bucket `avatars` (fotos de perfil)
+-- ---------------------------------------------------------------------------
+do $do$
+begin
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'storage' and table_name = 'buckets'
+  ) then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('avatars', 'avatars', true, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
+    on conflict (id) do update set public = true;
+
+    execute 'drop policy if exists avatars_read on storage.objects';
+    execute 'create policy avatars_read on storage.objects for select using (bucket_id = ''avatars'')';
+
+    execute 'drop policy if exists avatars_write on storage.objects';
+    execute 'create policy avatars_write on storage.objects for insert to authenticated with check (bucket_id = ''avatars'')';
+
+    execute 'drop policy if exists avatars_update on storage.objects';
+    execute 'create policy avatars_update on storage.objects for update to authenticated using (bucket_id = ''avatars'') with check (bucket_id = ''avatars'')';
+  end if;
+end
+$do$;
+
+-- canal novo para o WhatsApp Web (ponte por QR Code)
+alter table message_log drop constraint if exists message_log_channel_check;
+alter table message_log add constraint message_log_channel_check
+  check (channel in ('wa_link', 'wa_cloud', 'wa_web', 'push', 'email'));
+
+-- realtime do estado (o app escuta alterações de outras pessoas)
+do $do$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    alter publication supabase_realtime add table church_state;
+  end if;
+exception
+  when duplicate_object then null;
+end
+$do$;

@@ -1,0 +1,23 @@
+{
+  "name": "mepb-whatsapp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serviço de WhatsApp Web (QR Code) do app MEPB · Voluntários",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check src/auth-state.js && node --check src/reminders.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "@whiskeysockets/baileys": "^7.3.1",
+    "express": "^5.1.0",
+    "pino": "^9.13.1",
+    "qrcode": "^1.5.4"
+  }
+}

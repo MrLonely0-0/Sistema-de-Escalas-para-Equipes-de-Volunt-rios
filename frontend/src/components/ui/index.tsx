@@ -11,8 +11,9 @@ export const Avatar: React.FC<{
   size?: number;
   rounded?: boolean;
   status?: boolean;
+  photo?: string;
   style?: React.CSSProperties;
-}> = ({ name, color = '#0A4E50', size = 36, rounded, status, style }) => (
+}> = ({ name, color = '#0A4E50', size = 36, rounded, status, photo, style }) => (
   <div
     className={cn('avatar', rounded && 'rounded')}
     style={{
@@ -24,7 +25,7 @@ export const Avatar: React.FC<{
     }}
     title={name}
   >
-    {initials(name)}
+    {photo ? <img src={photo} alt={name} className="avatar-photo" loading="lazy" /> : initials(name)}
     {status && <span className="avatar-status" />}
   </div>
 );

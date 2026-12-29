@@ -3,13 +3,13 @@
 Existem **dois caminhos** e eles convivem: o app começa no **modo link** (grátis, zero servidor) e pode
 evoluir para a **Cloud API oficial da Meta** quando a igreja quiser disparo automático.
 
-| | **Modo link (`wa.me`)** — é o padrão de hoje | **Modo Cloud API (oficial)** |
+| | **Modo link (`wa.me`)** | **Modo WhatsApp Web (QR Code)** | **Modo Cloud API (oficial)** |
 | --- | --- | --- |
-| Custo | **R$ 0**, para sempre | tarifa por mensagem entregue (tabela abaixo) |
-| Como envia | abre o WhatsApp do líder com o texto pronto; ele aperta enviar | o servidor dispara sozinho |
-| Risco de bloqueio | nenhum (é o WhatsApp normal) | baixo (número oficial verificado) |
-| Precisa de servidor | não | sim (Edge Functions já prontas em `supabase/functions/`) |
-| Bom para | avisos pontuais, escala publicada, cobrança de disponibilidade | lembrete 24h automático, confirmação, cobrança em lote |
+| Custo | **R$ 0**, para sempre | **R$ 0** (usa o número pareado) | tarifa por mensagem entregue (tabela abaixo) |
+| Como envia | abre o WhatsApp do líder com o texto pronto; ele aperta enviar | o serviço `whatsapp/` envia sozinho, 24h antes e no dia | o servidor dispara sozinho |
+| Risco | nenhum | **médio** (não oficial — use número secundário) | baixo (número oficial verificado) |
+| Precisa de servidor | não | sim (serviço Node, grátis no Render) | sim (Edge Functions no Supabase) |
+| Bom para | avisos pontuais | **lembretes automáticos com custo zero** | volume alto e garantia de entrega |
 
 **Recomendação:** ligue a igreja no modo link agora e migre para a Cloud API só quando o volume de avisos
 passar de ~20–30 por dia ou quando quiser lembrete automático sem ninguém apertar botão.
@@ -36,7 +36,28 @@ histórico quando o banco estiver ligado).
 
 ---
 
-## 2. Cloud API oficial — o que é preciso
+## 2. WhatsApp Web por QR Code (modo gratuito e automático)
+
+É o modelo escolhido para começar: o ADM Master entra em **Configurações → Integrações → WhatsApp**, lê o
+QR Code com o celular da igreja (WhatsApp → Aparelhos conectados) e o app passa a enviar sozinho:
+
+- lembrete **um dia antes** do culto (a partir do horário configurado);
+- lembrete **no dia** do culto (opcional);
+- aviso de **cancelamento** quando o culto é cancelado.
+
+Como funciona: um serviço Node (`whatsapp/`, biblioteca Baileys) mantém a sessão do WhatsApp Web, lê o estado
+do app (`church_state`) e envia as mensagens. A sessão fica no Supabase (`whatsapp_session`), então reiniciar
+o serviço não pede QR de novo; cada envio vai para `message_log` e é deduplicado — ninguém recebe duas vezes.
+
+Deploy e variáveis: [`whatsapp/README.md`](../whatsapp/README.md).
+
+> ⚠️ **Risco real:** Baileys não é a API oficial. Se o número for usado para disparos em massa, a Meta pode
+> bloquear. Use um **chip secundário** da igreja e mantenha o uso humano (1 lembrete por culto). O número
+> principal de atendimento continua no WhatsApp normal.
+
+---
+
+## 3. Cloud API oficial — o que é preciso
 
 1. **Meta Business** (grátis) em <https://business.facebook.com> com o CNPJ ou documento da igreja.
 2. **App no Meta for Developers** → produto *WhatsApp* → uma **conta WhatsApp Business (WABA)**.
@@ -67,7 +88,7 @@ troca_pendente       Olá, {{1}}! {{2}} pediu troca no culto de {{3}}.
 
 ---
 
-## 3. Código pronto neste repositório
+## 4. Código pronto neste repositório
 
 | Arquivo | O que faz |
 | --- | --- |
@@ -91,7 +112,7 @@ chama a função; se for `link`, abre o `wa.me`. Nada muda na operação da equi
 
 ---
 
-## 4. Quanto custa (tarifa Brasil, vigente desde 01/10/2026)
+## 5. Quanto custa (tarifa Brasil, vigente desde 01/10/2026)
 
 A Meta cobra **por mensagem entregue**, por categoria e por país do destinatário:
 
@@ -116,12 +137,13 @@ Continua barato — mas **não é zero**. Por isso o modo link existe: em avisos
 
 ---
 
-## 5. Alternativas (e por que não)
+## 6. Alternativas (e por que não)
 
 | Solução | Custo | Risco | Quando faz sentido |
 | --- | --- | --- | --- |
-| **Link wa.me** | R$ 0 | nenhum | padrão do app hoje |
-| **Cloud API (Meta direto)** | R$ 0,035/msg utility | baixo | recomendado para automatizar |
+| **Link wa.me** | R$ 0 | nenhum | avisos manuais |
+| **WhatsApp Web (QR/Baileys)** | R$ 0 + hospedagem grátis | médio (não oficial) | lembretes automáticos sem custo |
+| **Cloud API (Meta direto)** | R$ 0,035/msg utility | baixo | volume alto, garantia de entrega |
 | **Twilio / 360dialog / Gupshup** (BSPs) | US$ 0,005–0,01 + tarifa Meta | baixo | quando quiser suporte e painel prontos |
 | **Evolution API / Baileys / Z-API** (não oficiais) | R$ 0 + hospedagem | **alto**: viola os termos e o número pode ser banido sem aviso | nunca no número oficial da igreja |
 
@@ -129,7 +151,7 @@ O risco de banir o número que a igreja usa para falar com todo mundo não compe
 
 ---
 
-## 6. Boas práticas (LGPD + convivência)
+## 7. Boas práticas (LGPD + convivência)
 
 - **Opt-in:** só envie para quem deixou o WhatsApp no cadastro e aceitou o termo.
 - **Horário:** 8h–20h; nada depois do culto da noite.
@@ -143,7 +165,7 @@ O risco de banir o número que a igreja usa para falar com todo mundo não compe
 
 ---
 
-## 7. Checklist para ligar o modo automático
+## 8. Checklist para ligar o modo automático
 
 - [ ] número exclusivo da igreja separado do celular pessoal
 - [ ] Meta Business verificada + app com produto WhatsApp

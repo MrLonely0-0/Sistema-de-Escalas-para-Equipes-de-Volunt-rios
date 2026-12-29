@@ -24,6 +24,7 @@ import { useApp, useLookups } from '../lib/store';
 import { isValidPhone, messageGeneric, openWhatsApp } from '../lib/whatsapp';
 import { loadOf } from '../lib/scheduler';
 import { Avatar, Btn, Card, Chip, EmptyState, Field, Modal, ProgressBar, SectionTitle, StatCard, StatusBadge, Tabs } from '../components/ui';
+import { PhotoPicker } from '../components/PhotoPicker';
 import { TrendChart, MoodDots, RankBars } from '../components/ui/charts';
 import { ageOf, formatDate, formatDateLong, formatRange, initials, monthKey, relativeTime, todayISO } from '../lib/utils';
 
@@ -90,7 +91,7 @@ export const VolunteerProfile: React.FC = () => {
       <Card pad style={{ background: 'var(--grad-mesh), var(--surface)', marginBottom: 18 }}>
         <div className="row between wrap gap-16">
           <div className="row gap-16" style={{ minWidth: 260 }}>
-            <Avatar name={vol.name} color={vol.avatarColor} size={76} status={vol.status === 'active'} />
+            <PhotoPicker volunteer={vol} size={76} canEdit={isManager || me?.id === vol.id} />
             <div>
               <div className="row gap-8 wrap">
                 <h1 style={{ fontSize: 24 }}>{vol.name}</h1>

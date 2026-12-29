@@ -4,7 +4,9 @@ Dois arquivos e nada mais:
 
 | Arquivo | O que faz |
 | --- | --- |
-| [`schema.sql`](./schema.sql) | cria tudo: 31 tabelas, índices, RLS, funções, views e o RPC público `request_access()` |
+| [`supabase-setup.sql`](./supabase-setup.sql) | **o arquivo para colar no Supabase**: schema + seed juntos (gerado por `build-supabase-setup.sh`) |
+| [`primeiro-acesso.sql`](./primeiro-acesso.sql) | cria o **ADM Master** (Vinícius Emanuel) depois que o usuário existe no Auth |
+| [`schema.sql`](./schema.sql) | cria tudo: 31 tabelas, índices, RLS, funções, views, RPCs e o bucket `avatars` |
 | [`seed.sql`](./seed.sql) | popula a igreja MEPB: 6 ministérios, 22 funções, 10 tags, 5 modelos de culto com vagas e os eventos dos próximos 14 dias |
 
 > **Estado atual:** o app roda **local-first** (os dados ficam no navegador). O esquema abaixo é o destino
@@ -17,9 +19,14 @@ Dois arquivos e nada mais:
 ### a) Supabase (recomendado)
 
 1. <https://supabase.com> → **New project** → região **South America (São Paulo)** → defina a senha do banco.
-2. **SQL Editor → New query** → cole `schema.sql` → **Run**.
-3. Repita com `seed.sql`.
-4. Pronto: em **Table Editor** você vê `churches`, `departments`, `event_templates` e os eventos já publicados.
+2. **SQL Editor → New query** → cole **`supabase-setup.sql`** inteiro → **Run**.
+3. **Authentication → Users → Add user**: `ve445360@gmail.com` com a senha que você escolher, marcando
+   **Auto Confirm User**.
+4. **SQL Editor** → cole **`primeiro-acesso.sql`** → **Run** (cria o ADM Master Vinícius Emanuel).
+5. Pronto: em **Table Editor** você vê `churches`, `departments`, `event_templates`, `church_state`.
+
+> O app grava o estado de trabalho em `church_state` (JSONB versionado). As tabelas normalizadas continuam
+> existindo para relatórios e para a migração definitiva — veja `docs/banco-e-deploy.md`.
 
 ### b) Postgres local (Docker) — um comando
 

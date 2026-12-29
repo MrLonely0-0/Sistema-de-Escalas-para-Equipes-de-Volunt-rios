@@ -42,6 +42,20 @@ describe('Configurações → Dados', () => {
     click.mockRestore();
   });
 
+  it('mostra a aba de integrações do WhatsApp', async () => {
+    const view = render(<App />);
+    await waitFor(() => expect(view.container.textContent).toContain('Dados da igreja'));
+    const tab = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      (b.textContent ?? '').includes('Integrações'),
+    ) as HTMLButtonElement;
+    expect(tab).toBeTruthy();
+    fireEvent.click(tab);
+    await waitFor(() =>
+      expect(view.container.textContent).toContain('serviço de WhatsApp ainda não está configurado'),
+    );
+    expect(view.container.textContent).toContain('Lembretes automáticos');
+  });
+
   it('exporta planilhas CSV de pessoas e escalas', async () => {
     const names: string[] = [];
     (URL as any).createObjectURL = () => 'blob:mock';

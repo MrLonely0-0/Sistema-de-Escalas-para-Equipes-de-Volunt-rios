@@ -145,7 +145,8 @@ frontend/
     │   └── layout/AppShell.tsx     # sidebar, topbar, bottom nav
     └── pages/                      # 22 telas (Auth + app)
 
-db/          # schema.sql (31 tabelas + RLS) e seed.sql (dados da MEPB)
+db/          # supabase-setup.sql, primeiro-acesso.sql, schema.sql, seed.sql
+whatsapp/    # serviço Node: WhatsApp Web por QR Code + lembretes automáticos
 supabase/    # Edge Functions: whatsapp-send, whatsapp-webhook, reminders
 docs/        # banco-e-deploy · whatsapp · arquitetura
 ```
@@ -187,18 +188,23 @@ O CI (`.github/workflows/deploy.yml`) roda o build a cada push na `main`.
 
 ## 🗄️ Banco de dados
 
-**Modelo pronto, conexão pendente.** O esquema PostgreSQL está em [`db/schema.sql`](db/schema.sql) e os dados
-iniciais da igreja em [`db/seed.sql`](db/seed.sql) — prontos para Supabase, Neon ou Postgres local:
+**Modelo pronto e app conectável.** O arquivo para colar no Supabase é
+[`db/supabase-setup.sql`](db/supabase-setup.sql) (schema + seed) e o primeiro acesso do ADM Master está em
+[`db/primeiro-acesso.sql`](db/primeiro-acesso.sql). O esquema completo fica em
+[`db/schema.sql`](db/schema.sql) e os dados iniciais em [`db/seed.sql`](db/seed.sql):
 
 - 31 tabelas multi-igreja (`churches` como raiz), chaves uuid, triggers de `updated_at`;
 - 4 níveis de acesso (`master`, `admin`, `leader`, `volunteer`) com funções `is_church_member()`,
   `is_church_manager()`, `is_church_admin()` e `led_departments()`;
 - **RLS** ligada em todas as tabelas, RPC `request_access()` para quem ainda não tem login;
 - views `v_event_coverage` e `v_volunteer_load`; `message_log` para auditar o WhatsApp;
-- seed com 6 ministérios, 22 funções, 5 modelos de culto e os cultos dos próximos 14 dias.
+- seed com 6 ministérios, 22 funções, 5 modelos de culto e os cultos dos próximos 14 dias;
+- bucket `avatars` (fotos de perfil) e RPCs `approve_access`, `bootstrap_state`, `save_state`;
+- `church_state`: estado do app em JSONB versionado, com Realtime e edição simultânea protegida.
 
-Validado com o parser real do PostgreSQL (`pglast`). Hoje o app ainda persiste em `localStorage`
-(`mepb.db.v4`) — o roteiro de migração, em 6 etapas, está em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
+Validado com o parser real do PostgreSQL (`pglast`). **Sem** as variáveis `VITE_SUPABASE_*` o app roda em
+modo demonstração (localStorage); **com** elas, o login é o Supabase Auth e os dados são compartilhados.
+Roteiro completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
 
 ### Onde hospedar (recomendação)
 
@@ -226,22 +232,26 @@ no navegador, **Configurações → Dados** exporta backup JSON e CSV.
 
 ## 📲 WhatsApp
 
-Dois modos, escolhidos em **Configurações → Automações**:
+Três caminhos, escolhidos em **Configurações**:
 
 | Modo | Custo | Como funciona |
 | --- | --- | --- |
 | **link** (`wa.me`) — padrão | R$ 0 | abre o WhatsApp com a mensagem pronta; a liderança aperta enviar |
+| **WhatsApp Web (QR Code)** | R$ 0 | em **Integrações → WhatsApp** o ADM Master lê o QR e o app envia sozinho: 1 dia antes, no dia e avisos de cancelamento |
 | **cloud** (API oficial) | ≈ R$ 0,035 por lembrete entregue | Edge Functions em `supabase/functions/` disparam e registram em `message_log` |
 
-Código pronto: `whatsapp-send`, `whatsapp-webhook` e `reminders` (cron diário do lembrete 24h), com deploy e
-secrets documentados em [`supabase/README.md`](supabase/README.md). Tarifas, templates e checklist em
-[`docs/whatsapp.md`](docs/whatsapp.md).
+O serviço do QR Code está em [`whatsapp/`](whatsapp/README.md) (Node + Baileys, sessão persistida no Supabase,
+deduplicação em `message_log`, deploy pronto no Render). A Cloud API continua disponível em
+[`supabase/`](supabase/README.md). Tarifas, riscos e checklist em [`docs/whatsapp.md`](docs/whatsapp.md).
+
+> O modo QR é gratuito, mas não é a API oficial da Meta: use um **número secundário** da igreja.
 
 ---
 
 ## 🚀 Deploy
 
-- **Vercel** (recomendado): root `frontend`, build `npm run build`, output `dist`, variáveis de `frontend/.env.example`.
+- **Render** (recomendado pelo time): Static Site com root `frontend`, build `npm run build`, output `dist`, rewrites `/* → /index.html` e as variáveis de `frontend/.env.example`. O serviço de WhatsApp usa o blueprint `whatsapp/render.yaml`.
+- **Vercel**: root `frontend`, build `npm run build`, output `dist`, mesmas variáveis.
 - **GitHub Pages**: workflow em `.github/workflows/deploy.yml` (fallback SPA via `404.html`).
 - **Netlify/Render**: build `npm run build` em `frontend/`, publicar `frontend/dist` com rewrite de SPA.
 

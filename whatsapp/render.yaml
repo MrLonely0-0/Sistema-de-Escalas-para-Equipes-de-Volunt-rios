@@ -1,0 +1,23 @@
+# Blueprint do Render para o serviço de WhatsApp.
+# No Render: New → Blueprint → aponte para este repositório.
+services:
+  - type: web
+    name: mepb-whatsapp
+    runtime: node
+    plan: free
+    rootDir: whatsapp
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: CHURCH_SLUG
+        value: mepb
+      - key: REMINDER_INTERVAL_MS
+        value: "60000"
