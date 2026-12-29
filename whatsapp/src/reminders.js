@@ -1,17 +1,27 @@
 /**
- * Lembretes automáticos de escala pelo WhatsApp Web.
+ * Agendador dos avisos de escala.
  *
  * Regras (configuráveis em Configurações → Integrações):
- *   - um dia antes do culto (sempre que autoRemind estiver ligado)
- *   - no dia do culto, se remindOnEventDay estiver ligado
+ *   - aviso de "escala publicada" no momento em que o culto entra na escala
+ *   - um dia antes do culto (autoRemind)
+ *   - no dia do culto (remindOnEventDay)
  *   - a partir do horário remindTime (fuso da igreja)
  *   - aviso de cancelamento quando um culto é cancelado no app
  *
- * Cada envio fica em message_log e é deduplicado em whatsapp_session(id='meta'),
- * então reiniciar o serviço não manda mensagem repetida.
+ * O agendador NÃO envia nada: ele grava em `notification_queue`. Quem envia é o
+ * worker (src/queue.js), com delay aleatório, tentativas e controle de duplicidade.
+ * A deduplicação vive no banco (índice único em `dedupe_key`), então reiniciar o
+ * serviço não repete mensagem.
  */
+import { randomUUID } from 'node:crypto';
 
-const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+import {
+  buildCancelText,
+  buildReminderText,
+  buildScaleText,
+  normalizePhone,
+  prettyDate,
+} from './templates.js';
 
 /** data/hora locais no fuso da igreja (independente do fuso do servidor) */
 const localNow = (timeZone) => {
@@ -35,64 +45,152 @@ const addDays = (isoDate, days) => {
   return dt.toISOString().slice(0, 10);
 };
 
-const prettyDate = (isoDate) => {
-  const [y, m, d] = isoDate.split('-');
-  const weekday = WEEKDAYS[new Date(`${isoDate}T12:00:00Z`).getUTCDay()];
-  return `${weekday}, ${d}/${m}`;
+const newToken = () => randomUUID().replace(/-/g, '');
+
+/**
+ * Lê o estado da igreja, monta as mensagens pendentes e enfileira.
+ * @returns {Promise<{queued:number, skipped:number, reason?:string, at?:object}>}
+ */
+export const scheduleFromState = async ({ sb, churchId, meta, logger, appUrl, force = false }) => {
+  const { data: row, error } = await sb
+    .from('church_state')
+    .select('data')
+    .eq('church_id', churchId)
+    .maybeSingle();
+  if (error || !row?.data) return { queued: 0, skipped: 0, reason: 'sem estado da igreja' };
+
+  const data = row.data;
+  const settings = data.settings ?? {};
+  if (!settings.autoRemind && !force) return { queued: 0, skipped: 0, reason: 'lembretes desligados' };
+
+  const timeZone = settings.timezone || 'America/Recife';
+  const now = localNow(timeZone);
+  const remindTime = settings.remindTime || '09:00';
+  if (!force && now.time < remindTime) {
+    return { queued: 0, skipped: 0, reason: `aguardando o horário (${remindTime})` };
+  }
+
+  const tomorrow = addDays(now.date, 1);
+  const volunteers = new Map((data.volunteers ?? []).map((v) => [v.id, v]));
+  const roles = new Map((data.roles ?? []).map((r) => [r.id, r]));
+  const signature = settings.whatsappSignature;
+  const responsavel = settings.responsavelEscalas || settings.name || '';
+
+  const rows = [];
+  let skipped = 0;
+
+  const push = (volunteer, event, roleName, kind, dedupeKey, build) => {
+    const phone = normalizePhone(volunteer?.phone ?? '');
+    if (!phone) {
+      skipped++;
+      return;
+    }
+    const token = newToken();
+    rows.push({
+      church_id: churchId,
+      volunteer_id: volunteer?.id ?? null,
+      event_id: event.id,
+      slot_id: null, // preenchido abaixo quando houver vaga
+      kind,
+      recipient_name: volunteer?.name ?? '',
+      recipient_phone: phone,
+      message_body: build(token),
+      action_token: token,
+      dedupe_key: dedupeKey,
+      scheduled_at: new Date().toISOString(),
+      status: 'pending',
+    });
+  };
+
+  for (const event of data.events ?? []) {
+    const previousStatus = meta.events?.[event.id];
+    const wasKnown = previousStatus !== undefined;
+
+    /* ---- aviso de cancelamento ---- */
+    if (event.status === 'cancelled' && wasKnown && previousStatus !== 'cancelled') {
+      for (const slot of event.slots ?? []) {
+        if (!slot.volunteerId) continue;
+        const volunteer = volunteers.get(slot.volunteerId);
+        push(volunteer, event, roles.get(slot.roleId)?.name, 'cancel', `cancel:${event.id}:${slot.volunteerId}`, () =>
+          buildCancelText({ event, roleName: roles.get(slot.roleId)?.name, signature }),
+        );
+        const last = rows[rows.length - 1];
+        if (last) last.slot_id = slot.id;
+      }
+    }
+
+    /* ---- escala publicada (primeira vez que vemos como publicada) ---- */
+    if (event.status === 'published' && previousStatus !== 'published') {
+      for (const slot of event.slots ?? []) {
+        if (!slot.volunteerId) continue;
+        const volunteer = volunteers.get(slot.volunteerId);
+        push(volunteer, event, roles.get(slot.roleId)?.name, 'scale', `scale:${event.id}:${slot.volunteerId}`, (token) =>
+          buildScaleText({
+            name: volunteer?.name,
+            event,
+            roleName: roles.get(slot.roleId)?.name,
+            responsavel,
+            signature,
+            appUrl,
+            token,
+          }),
+        );
+        const last = rows[rows.length - 1];
+        if (last) last.slot_id = slot.id;
+      }
+    }
+
+    meta.events = { ...(meta.events ?? {}), [event.id]: event.status };
+
+    if (event.status !== 'published') continue;
+
+    /* ---- D-1 e no dia ---- */
+    const kind = event.date === tomorrow ? 'd1' : event.date === now.date && settings.remindOnEventDay ? 'd0' : null;
+    if (!kind) continue;
+
+    for (const slot of event.slots ?? []) {
+      if (!slot.volunteerId) continue;
+      const volunteer = volunteers.get(slot.volunteerId);
+      push(volunteer, event, roles.get(slot.roleId)?.name, 'reminder', `reminder:${kind}:${event.id}:${slot.volunteerId}`, (token) =>
+        buildReminderText({
+          name: volunteer?.name,
+          event,
+          roleName: roles.get(slot.roleId)?.name,
+          kind,
+          signature,
+          appUrl,
+          token,
+        }),
+      );
+      const last = rows[rows.length - 1];
+      if (last) last.slot_id = slot.id;
+    }
+  }
+
+  if (!rows.length) return { queued: 0, skipped, at: now };
+
+  /* já enfileirado antes? (índice único protege, mas evitamos ruído no log) */
+  const keys = rows.map((r) => r.dedupe_key);
+  const { data: existing } = await sb
+    .from('notification_queue')
+    .select('dedupe_key')
+    .eq('church_id', churchId)
+    .in('dedupe_key', keys);
+  const done = new Set((existing ?? []).map((r) => r.dedupe_key));
+  const fresh = rows.filter((r) => !done.has(r.dedupe_key));
+  if (!fresh.length) return { queued: 0, skipped: skipped + rows.length, at: now };
+
+  const { error: insertError } = await sb.from('notification_queue').insert(fresh);
+  if (insertError) {
+    logger?.warn({ err: insertError }, 'falha ao enfileirar mensagens');
+    return { queued: 0, skipped, reason: insertError.message, at: now };
+  }
+
+  logger?.info({ queued: fresh.length, skipped }, 'mensagens enfileiradas');
+  return { queued: fresh.length, skipped, at: now };
 };
 
-const normalizePhone = (raw) => {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  if (digits.startsWith('55')) return digits;
-  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-  return digits;
-};
-
-const firstName = (name) => {
-  const clean = String(name ?? '').trim();
-  if (!clean) return '';
-  const first = clean.split(/\s+/)[0];
-  return /^(pr|pra|sr|sra|dr|dra)\.?$/i.test(first) ? clean.split(/\s+/).slice(0, 2).join(' ') : first;
-};
-
-const signatureLine = (signature) => (signature ? `\n\n_${signature}_` : '');
-
-export const buildReminderText = ({ name, event, roleName, kind, signature }) => {
-  const when = kind === 'd1' ? 'Amanhã' : 'Hoje';
-  const closing =
-    kind === 'd1'
-      ? 'Chegue 40 minutos antes e, se não puder servir, avise a liderança hoje mesmo.'
-      : 'Nos vemos daqui a pouco! Se algo mudou, avise a liderança.';
-  return [
-    `Olá, ${firstName(name) || 'amigo(a)'}! 🙏`,
-    '',
-    `${when} você serve em *${event.title}*.`,
-    `📅 ${prettyDate(event.date)} às ${String(event.startTime).slice(0, 5)}`,
-    roleName ? `🎯 Função: ${roleName}` : null,
-    event.location ? `📍 ${event.location}` : null,
-    '',
-    closing,
-  ]
-    .filter((line) => line !== null)
-    .join('\n')
-    .concat(signatureLine(signature));
-};
-
-export const buildCancelText = ({ event, roleName, signature }) =>
-  [
-    'Atenção, equipe! ⚠️',
-    '',
-    `O culto *${event.title}* de ${prettyDate(event.date)} às ${String(event.startTime).slice(0, 5)} foi *cancelado*.`,
-    roleName ? `Sua função era: ${roleName}.` : null,
-    '',
-    'Obrigado por servir — a liderança avisa quando houver nova data.',
-  ]
-    .filter((line) => line !== null)
-    .join('\n')
-    .concat(signatureLine(signature));
-
-/** envia texto e grava em message_log */
+/** envia texto e grava em message_log (usado pela fila e pelo teste manual) */
 export const sendText = async ({ sb, sock, churchId, phone, text, volunteerId = null, logger, eventTitle }) => {
   const to = normalizePhone(phone);
   if (!to) return { ok: false, error: 'sem telefone' };
@@ -123,121 +221,4 @@ export const sendText = async ({ sb, sock, churchId, phone, text, volunteerId = 
   }
 };
 
-export const runReminders = async ({ sb, sock, churchId, meta, logger, force = false }) => {
-  const { data: row, error } = await sb
-    .from('church_state')
-    .select('data')
-    .eq('church_id', churchId)
-    .maybeSingle();
-  if (error || !row?.data) return { sent: 0, skipped: 0, reason: 'sem estado da igreja' };
-
-  const data = row.data;
-  const settings = data.settings ?? {};
-  if (!settings.autoRemind && !force) return { sent: 0, skipped: 0, reason: 'lembretes desligados' };
-
-  const timeZone = settings.timezone || 'America/Recife';
-  const now = localNow(timeZone);
-  const remindTime = settings.remindTime || '09:00';
-  if (!force && now.time < remindTime) {
-    return { sent: 0, skipped: 0, reason: `aguardando o horário (${remindTime})` };
-  }
-
-  const tomorrow = addDays(now.date, 1);
-  const volunteers = new Map((data.volunteers ?? []).map((v) => [v.id, v]));
-  const roles = new Map((data.roles ?? []).map((r) => [r.id, r]));
-
-  let sent = 0;
-  let skipped = 0;
-  const problems = [];
-
-  for (const event of data.events ?? []) {
-    const previousStatus = meta.events?.[event.id];
-
-    // aviso de cancelamento
-    if (event.status === 'cancelled' && previousStatus && previousStatus !== 'cancelled') {
-      for (const slot of event.slots ?? []) {
-        if (!slot.volunteerId) continue;
-        const key = `cancel:${event.id}:${slot.volunteerId}`;
-        if (meta.sent?.[key]) {
-          skipped++;
-          continue;
-        }
-        const volunteer = volunteers.get(slot.volunteerId);
-        const phone = normalizePhone(volunteer?.phone ?? '');
-        if (!phone) {
-          skipped++;
-          continue;
-        }
-        const text = buildCancelText({
-          event,
-          roleName: roles.get(slot.roleId)?.name,
-          signature: settings.whatsappSignature,
-        });
-        const res = await sendText({
-          sb,
-          sock,
-          churchId,
-          phone,
-          text,
-          volunteerId: slot.volunteerId,
-          logger,
-          eventTitle: `Cancelamento · ${event.title}`,
-        });
-        if (res.ok) {
-          sent++;
-          meta.sent = { ...(meta.sent ?? {}), [key]: new Date().toISOString() };
-        } else {
-          problems.push(`${volunteer?.name ?? slot.volunteerId}: ${res.error}`);
-        }
-      }
-    }
-
-    meta.events = { ...(meta.events ?? {}), [event.id]: event.status };
-
-    if (event.status !== 'published') continue;
-
-    const kind =
-      event.date === tomorrow ? 'd1' : event.date === now.date && settings.remindOnEventDay ? 'd0' : null;
-    if (!kind) continue;
-
-    for (const slot of event.slots ?? []) {
-      if (!slot.volunteerId) continue;
-      const key = `${kind}:${event.id}:${slot.volunteerId}`;
-      if (meta.sent?.[key]) {
-        skipped++;
-        continue;
-      }
-      const volunteer = volunteers.get(slot.volunteerId);
-      const phone = normalizePhone(volunteer?.phone ?? '');
-      if (!phone) {
-        skipped++;
-        continue;
-      }
-      const text = buildReminderText({
-        name: volunteer.name,
-        event,
-        roleName: roles.get(slot.roleId)?.name,
-        kind,
-        signature: settings.whatsappSignature,
-      });
-      const res = await sendText({
-        sb,
-        sock,
-        churchId,
-        phone,
-        text,
-        volunteerId: slot.volunteerId,
-        logger,
-        eventTitle: `Lembrete ${kind === 'd1' ? '24h' : 'no dia'} · ${event.title}`,
-      });
-      if (res.ok) {
-        sent++;
-        meta.sent = { ...(meta.sent ?? {}), [key]: new Date().toISOString() };
-      } else {
-        problems.push(`${volunteer?.name ?? slot.volunteerId}: ${res.error}`);
-      }
-    }
-  }
-
-  return { sent, skipped, problems, at: now };
-};
+export { prettyDate };
