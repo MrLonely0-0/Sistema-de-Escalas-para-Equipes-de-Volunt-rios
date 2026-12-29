@@ -58,7 +58,7 @@ export const Settings: React.FC = () => {
     changePassword,
   } = useApp();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
-  const cloudDb = Boolean(import.meta.env.VITE_SUPABASE_URL);
+  const cloudDb = cloudMode;
   const roleName = (id?: string) => db.roles.find((r) => r.id === id)?.name ?? '—';
   const depName = (id?: string) => db.departments.find((d) => d.id === id)?.name ?? '—';
 

@@ -1,3 +1,6 @@
+# (LEGADO) Blueprint do backend Django antigo — NÃO é o stack atual do app.
+# O app em produção é: Static Site (frontend/) + Web Service (whatsapp/).
+# Siga docs/passo-a-passo-render-supabase.md. Mantido apenas como referência.
 services:
   - type: web
     name: escala-backend
