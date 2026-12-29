@@ -13,6 +13,9 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     host: '0.0.0.0',
     strictPort: false,
+    // permite o preview remoto (e2b) e qualquer host em desenvolvimento
+    allowedHosts: true,
+    cors: true,
   },
   build: {
     outDir: 'dist',

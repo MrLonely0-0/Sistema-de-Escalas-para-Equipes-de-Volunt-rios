@@ -1,0 +1,31 @@
+# dependências e builds
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# variáveis de ambiente (nunca versionar segredos)
+.env
+.env.local
+.env.*.local
+
+# sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# testes e caches
+coverage/
+.pytest_cache/
+__pycache__/
+*.pyc
+.celerybeat-schedule
+celerybeat-schedule
+
+# python (backend legado)
+.venv/
+venv/

@@ -1,0 +1,181 @@
+/* =========================================================
+   MEPB · Voluntários — Design tokens
+   Paleta oficial:
+   #042120 · #349194 · #81b4b1 · #e3dac5 · #f2f2f2 · #51181e · #0a4e50
+   ========================================================= */
+:root {
+  /* Superfícies */
+  --bg: #f4f2ed;
+  --bg-soft: #faf8f4;
+  --surface: #ffffff;
+  --surface-2: #fbfaf6;
+  --surface-3: #ece9e1;
+  --line: #e7e3d9;
+  --line-strong: #d8d2c3;
+
+  /* Texto */
+  --ink: #042120;
+  --ink-2: #2b4644;
+  --muted: #5c7573;
+  --muted-2: #8da09e;
+  --on-primary: #ffffff;
+
+  /* Marca */
+  --primary: #0a4e50;
+  --primary-600: #073d3f;
+  --primary-700: #042120;
+  --primary-050: #e6efee;
+  --primary-100: #cfe1df;
+  --primary-200: #a9cbc8;
+  --accent: #51181e;
+  --accent-600: #3d1216;
+  --accent-050: #f5e9e9;
+  --accent-100: #ecd7d8;
+  --sand: #e3dac5;
+  --sand-ink: #6d5a2f;
+  --sand-050: #f3eee3;
+  --seal: #349194;
+  --glass: rgba(255, 255, 255, 0.94);
+  --topbar-bg: rgba(244, 242, 237, 0.86);
+  --topbar-line: rgba(231, 227, 217, 0.9);
+
+  /* Paleta pastel (chips, ícones, gráficos) */
+  --mint: #e2f1ee;
+  --mint-ink: #0a4e50;
+  --lilac: #e5efef;
+  --lilac-ink: #2a6f74;
+  --peach: #f3eee2;
+  --peach-ink: #7a6634;
+  --sky: #dfeaec;
+  --sky-ink: #24595e;
+  --rose: #f4e6e7;
+  --rose-ink: #6c2027;
+  --gold: #f1e8d5;
+  --gold-ink: #6d5a2f;
+  --teal: #e0eeed;
+  --teal-ink: #0a4e50;
+
+  /* Estados */
+  --success: #2f7d5b;
+  --success-bg: #e4f1e9;
+  --warning: #96762c;
+  --warning-bg: #f4ecd9;
+  --danger: #8c2f34;
+  --danger-bg: #f6e7e7;
+  --info: #2a6f74;
+  --info-bg: #e4eef0;
+
+  /* Raios */
+  --r-xs: 10px;
+  --r-sm: 14px;
+  --r-md: 18px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* Sombras */
+  --sh-xs: 0 1px 2px rgba(4, 33, 32, 0.05);
+  --sh-sm: 0 2px 6px rgba(4, 33, 32, 0.05), 0 8px 20px rgba(4, 33, 32, 0.04);
+  --sh-md: 0 10px 30px rgba(4, 33, 32, 0.08);
+  --sh-lg: 0 24px 60px rgba(4, 33, 32, 0.16);
+  --sh-primary: 0 10px 24px rgba(10, 78, 80, 0.26);
+  --sh-accent: 0 10px 24px rgba(81, 24, 30, 0.26);
+
+  /* Layout */
+  --sidebar-w: 262px;
+  --topbar-h: 72px;
+  --page-max: 1440px;
+
+  /* Tipografia */
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Lora', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+
+  /* Movimento */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 0.22s;
+
+  /* Gradientes de marca */
+  --grad-primary: linear-gradient(135deg, #116163 0%, #0a4e50 48%, #042120 100%);
+  --grad-accent: linear-gradient(135deg, #6b242c 0%, #51181e 100%);
+  --grad-hero: radial-gradient(120% 120% at 12% 0%, #e9f1ef 0%, #f6f4ee 46%, #fbf8f2 100%);
+  --grad-mesh: radial-gradient(58% 58% at 18% 18%, rgba(52, 145, 148, 0.16), transparent 70%),
+    radial-gradient(48% 48% at 86% 8%, rgba(81, 24, 30, 0.1), transparent 70%),
+    radial-gradient(60% 60% at 74% 92%, rgba(129, 180, 177, 0.26), transparent 70%),
+    radial-gradient(45% 45% at 8% 92%, rgba(227, 218, 197, 0.5), transparent 70%);
+}
+
+/* =========================================================
+   Modo escuro — mesma paleta MEPB, superfícies em verde-petróleo
+   ========================================================= */
+[data-theme='dark'] {
+  --bg: #071a1a;
+  --bg-soft: #0a1f1e;
+  --surface: #0d2524;
+  --surface-2: #0b2120;
+  --surface-3: #143130;
+  --line: #1b3d3b;
+  --line-strong: #2a5653;
+
+  --ink: #edf5f3;
+  --ink-2: #c2d6d3;
+  --muted: #92adaa;
+  --muted-2: #74918e;
+  --on-primary: #042120;
+
+  --primary: #81b4b1;
+  --primary-600: #a3cbc8;
+  --primary-700: #d3e6e4;
+  --primary-050: #10302f;
+  --glass: rgba(13, 37, 36, 0.94);
+  --topbar-bg: rgba(7, 26, 26, 0.86);
+  --topbar-line: rgba(27, 61, 59, 0.9);
+  --primary-100: #163d3b;
+  --primary-200: #245956;
+  --accent: #e08f97;
+  --accent-600: #f0adb3;
+  --accent-050: #33191d;
+  --accent-100: #401f24;
+  --sand: #e3dac5;
+  --sand-ink: #2b2313;
+  --sand-050: #262218;
+  --seal: #349194;
+
+  --mint: #12312f;
+  --mint-ink: #8ad6cc;
+  --lilac: #142f34;
+  --lilac-ink: #9fcbd2;
+  --peach: #2f2b1e;
+  --peach-ink: #e3cb96;
+  --sky: #132c33;
+  --sky-ink: #a3ccd6;
+  --rose: #361a1e;
+  --rose-ink: #eda3ab;
+  --gold: #302b1b;
+  --gold-ink: #e5cd95;
+  --teal: #12302f;
+  --teal-ink: #8fd0cf;
+
+  --success: #7fd3a8;
+  --success-bg: #12301f;
+  --warning: #e0c489;
+  --warning-bg: #322a12;
+  --danger: #f09aa2;
+  --danger-bg: #351a1d;
+  --info: #9fcbd2;
+  --info-bg: #132c33;
+
+  --sh-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-sm: 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.3);
+  --sh-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --sh-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --sh-primary: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --sh-accent: 0 10px 24px rgba(0, 0, 0, 0.45);
+
+  --grad-primary: linear-gradient(135deg, #2f8b8c 0%, #1d6668 48%, #0c3b3c 100%);
+  --grad-accent: linear-gradient(135deg, #8f3b44 0%, #5f1e25 100%);
+  --grad-hero: radial-gradient(120% 120% at 12% 0%, #0f2c2b 0%, #0a2020 46%, #071a1a 100%);
+  --grad-mesh: radial-gradient(58% 58% at 18% 18%, rgba(52, 145, 148, 0.22), transparent 70%),
+    radial-gradient(48% 48% at 86% 8%, rgba(224, 143, 151, 0.12), transparent 70%),
+    radial-gradient(60% 60% at 74% 92%, rgba(129, 180, 177, 0.16), transparent 70%);
+}

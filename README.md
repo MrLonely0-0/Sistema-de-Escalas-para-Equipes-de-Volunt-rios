@@ -1,130 +1,237 @@
-# Sistema de Escalas para Equipes de Voluntários
+# MEPB · Voluntários — Gestão de escalas e cuidado com quem serve
 
-Relatório técnico detalhado para um sistema de gestão de escalas e equipes de voluntários, cobrindo arquitetura, modelagem, algoritmos, fluxos, notificações, API, infraestrutura, testes, monitoramento, fases e segurança.
+> Mais que escalas, cuidado com pessoas.
 
-## 1. Arquitetura do Sistema
+Redesign completo do **Sistema de Escalas para Equipes de Voluntários**, reconstruído do zero para a
+**Missão Evangélica Pentecostal do Brasil (MEPB)**, usando a experiência do [Voluts](https://voluts.com.br/) como
+referência de estrutura: interface leve, mobile-first e na identidade visual da igreja, com todos os módulos de gestão
+de voluntariado — departamentos, triagem, templates de culto, escala automática, trocas inteligentes, check-in por
+QR Code, repertório integrado, gamificação e cuidado pastoral.
 
-- **Backend:** Django (Python) ou NestJS (Node.js) sobre REST ou GraphQL; autenticação JWT com refresh tokens e suporte OAuth2 social; Redis para cache/fila; Celery (Django) ou Bull (Nest) para jobs.
-- **Banco de Dados:** PostgreSQL como fonte de verdade; Redis para cache de leitura e filas; usar UUIDs como PK.
-- **Frontend:** React + TypeScript ou Vue + TypeScript; estado com React Query/RTK Query ou Pinia; UI kit Material UI ou Ant Design.
-- **Mobile:** React Native ou Flutter; uso das mesmas APIs.
-- **Infra:** Contêineres Docker; orquestração via docker-compose no dev e ECS/Kubernetes em produção; armazenamento de arquivos em S3/GCS; CDN opcional para ativos públicos.
-- **Observabilidade:** logs estruturados, métricas (Prometheus/OpenTelemetry), tracing distribuído (OTel).
+> Instagram da igreja: [@igrejamepb](https://www.instagram.com/igrejamepb/)
 
-## 2. Modelagem de Dados (PostgreSQL)
+---
 
-Entidades principais com chaves UUID e colunas `created_at`/`updated_at` (triggers ou ORM). Campos JSONB permitem flexibilidade controlada. Principais relações:
+## 🔗 Como acessar
 
-- `users`: identidade, contato, tipo (`admin`, `volunteer`), verificação de e-mail/telefone.
-- `teams`: metadados da equipe, `admin_id`, `code` e `invite_link_token` para convites, `settings` em JSONB.
-- `team_members`: relação M:N usuário-equipe com `role` (volunteer/admin) e `status` (`pending`, `active`, `inactive`).
-- `roles`: funções/cargos por equipe, permissões em JSONB e `color` opcional.
-- `volunteer_roles`: M:N voluntário-função com `proficiency_level`.
-- `availability`: disponibilidade por data ou recorrente (`day_of_week`, `recurrence_pattern`), horário e `is_recurring`.
-- `regular_schedules`: escalas padrão (dia da semana, horário, `required_roles`, `frequency`).
-- `events`: eventos pontuais com `required_roles`, urgência e status (`draft`, `published`, `cancelled`).
-- `schedule_content`: anexos/partituras/leituras associados a uma escala regular ou evento.
-- `generated_schedules`: guarda a escala mensal (`schedule_data` JSONB), `generation_algorithm`, status (`draft`, `published`, `archived`).
-- `assignments`: atribuições individuais com `schedule_date`, `role_id`, status (`assigned`, `confirmed`, `cancelled`, `replaced`).
-- `assignment_history`: trilha de auditoria por atribuição.
-- `notifications` e `notification_preferences`: controle de notificações e canais (email, whatsapp, push, in_app).
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+```
 
-### Observações de integridade
+A tela inicial é **login/cadastro** (`/`), com:
 
-- Índices compostos para buscas frequentes: `(team_id, month, year)` em `generated_schedules`, `(schedule_date, user_id)` em `assignments`.
-- Restrições de unicidade: `UNIQUE(user_id, team_id)` em `team_members`; `UNIQUE(team_id, month, year)` em `generated_schedules`.
-- `CHECK` para `day_of_week` (0-6) e enums; em ORMs, use `ChoiceField` ou `Enum` tipados.
+- **Entrar** por e-mail e senha (contas reais criadas pela liderança);
+- **Criar conta** — o cadastro cai na fila de aprovação da liderança;
+- **Solicitar acesso** — para quem já serve na igreja e ainda não tem login;
+- **Esqueci minha senha** — abre um pedido com protocolo, resolvido em *Configurações → Acessos*;
+- três **perfis de demonstração** para navegar sem cadastro.
 
-## 3. Algoritmo de Geração de Escalas
+| Perfil | Pessoa | E-mail / senha | O que enxerga |
+| --- | --- | --- | --- |
+| Administrador | Ana Clara Ribeiro | `ana.clara@mepb.org.br` · `mepb2027` | Tudo: escalas, pessoas, relatórios, configurações |
+| Líder de ministério | Mariana Prado | `mariana.prado@mepb.org.br` · `mepb2027` | Escalas, pessoas e aprovações do ministério |
+| Voluntário | Rebeca Menezes | `rebeca.menezes@mepb.org.br` · `mepb2027` | Minha agenda, disponibilidade, trocas, cuidado |
 
-### Passos principais
+Os dados são **persistidos no navegador** (`localStorage`, chave `mepb.db.v4`) com dados de demonstração da igreja
+(MEPB, Recife), incluindo cultos passados, futuros, escalas, disponibilidade, trocas, repertório, humor, cadastros
+pendentes e pedidos de senha. Em *Configurações → Dados* é possível restaurar a demonstração.
 
-1. Coleta: voluntários disponíveis, escalas regulares ativas, eventos publicados, histórico recente (12 semanas) e contadores mensais.
-2. Inicialização: cria estrutura `{month, year, assignments, statistics}`.
-3. Alocação de escalas regulares: para cada data prevista, filtra candidatos por função, disponibilidade e conflitos; ordena por menos escalas no mês, última escala mais antiga e `priority_score` (disponibilidade explícita > recorrente > não declarada).
-4. Alocação de eventos: mesma lógica, permitindo `is_urgent` priorizar disponibilidade imediata.
-5. Balanceamento: detecta desequilíbrios (limite por voluntário/função) e reatribui se necessário.
-6. Validação: checa lacunas de funções, conflitos de horário e limites de descanso mínimo.
+### Aparência e dispositivos
 
-### Regras de negócio
+- **Modo escuro** (claro / escuro / sistema) no topo do app e na tela de acesso, salvo por dispositivo.
+- **Responsivo de 320px a monitores ultrawide**: bottom nav no celular, sidebar no desktop, tabelas com rolagem
+  horizontal, alvos de toque ≥ 40px, inputs em 16px (sem zoom automático no iOS).
+- **Pensado para aparelho modesto**: sem bibliotecas de UI pesadas, blur e sombras desligados em telas pequenas,
+  respeito a `prefers-reduced-motion`.
 
-- Disponibilidade específica tem prioridade sobre recorrente; ausência de disponibilidade é último recurso.
-- Rodízio considera histórico de 12 semanas e mínimo de dias de descanso entre escalas (parametrizável).
-- Limite de escalas/mês por voluntário e distribuição equitativa entre funções; respeita preferências de horário.
-- Eventos de última hora usam caminho rápido: filtro de disponibilidade imediata, notificação prioritária e possibilidade de substituição automática.
+---
 
-## 4. Fluxos de Trabalho
+## ✨ Módulos implementados
 
-### Cadastro e convite
+### 1. Estrutura organizacional
+- **Multidepartamentos**: Louvor, Mídia, Recepção, Sonoplastia, Infantil e Intercessão, cada um com líderes e equipe.
+- **Funções e subfunções** com cor, descritivo, requisitos e contagem de pessoas aptas.
+- **Descritivo de função**: horário de chegada, vestimenta, equipamentos — exibido ao voluntário.
+- **Times fechados** (Banda A, Recepção 1...) para escalar em bloco.
+- **Tags** agrupadas em disponibilidade, perfil, logística e cuidado.
 
-1. Admin cria equipe → gera `code` e `invite_link_token`.
-2. Admin busca usuários existentes, envia convite (e-mail/whatsapp) ou compartilha link/código; gerencia pendentes.
-3. Voluntário recebe convite → aceita/recusa; se aceitar, cria conta (se novo), configura perfil, disponibilidade e funções; admin é notificado.
+### 2. Captação e gestão de pessoas
+- **Formulário público personalizável** (`/cadastro`) com link, QR Code, cor de destaque e construtor de campos.
+- **Fila de triagem**: aprovar liberando apenas as funções validadas; arquivar; conversar.
+- **Termo de voluntariado digital** + consentimento LGPD com data e hora por pessoa.
+- **Aniversariantes** do dia e do mês, com ação de envio de parabéns.
 
-### Geração e aprovação de escala
+### 3. Eventos e templates
+- **Templates de culto** com dia da semana, horário, vagas por função e recorrência.
+- **Eventos recorrentes e especiais**, calendário mensal e lista com cobertura de vagas.
+- **Ordem de culto / roteiro** minuto a minuto com responsáveis e duração.
+- **Repertório por evento** com tom, BPM, links e modo estante.
 
-1. Admin inicia geração mensal.
-2. Sistema coleta disponibilidades, escalas regulares, eventos e histórico.
-3. Executa algoritmo e exibe proposta.
-4. Admin aprova, ajusta manualmente ou reprocessa com parâmetros.
-5. Ao aprovar: persiste em `generated_schedules`, cria `assignments`, dispara notificações e agenda lembretes (24h antes e no dia).
+### 4. Escalas inteligentes
+- **Coleta de disponibilidade** por mês com calendário, períodos e observações.
+- **Motor de escala automática** em 1 clique, que respeita:
+  1. disponibilidade declarada;
+  2. aptidão técnica por função;
+  3. bloqueio de conflito de horário entre ministérios;
+  4. equilíbrio de carga (com slider de intensidade).
+- **Grade mensal** por função ou por pessoa, com atribuição manual, score de candidatos e motivos.
+- **Exportação** em CSV, impressão/PDF.
+- **Trocas inteligentes**: candidatos filtrados por função aprovada e disponibilidade, aceite e aprovação do líder.
 
-## 5. Notificações
+### 5. Comunicação e presença
+- **WhatsApp funcionando de graça**: o app monta a mensagem (escala, cobrança de disponibilidade, aprovação,
+  senha temporária) e abre o WhatsApp com o texto pronto via `wa.me` — sem servidor, sem custo e sem risco de
+  bloqueio do número. Detalhes e caminho para a Cloud API em [`docs/whatsapp.md`](docs/whatsapp.md).
+- **Check-in por QR Code** gerado por evento, com status presente/ausente e resumo.
+- Central de **notificações** com automações configuráveis.
 
-- Templates tipados por canal (email, whatsapp, push) e variáveis (ex.: `volunteerName`, `date`, `time`, `role`).
-- Serviço envia em paralelo respeitando preferências e verificação de telefone para WhatsApp; lembretes agendados via scheduler (Celery beat ou equivalente).
-- Status em `notifications`: `pending`, `sent`, `failed`, `read`; jobs de retry para falhas transitórias.
+### 6. Louvor
+- Repertório por culto, banco de músicas, tons oficiais, BPM, links Spotify/Deezer e Cifra Club.
+- Modo estante com cifra em fonte grande.
 
-## 6. API Endpoints (sugestão)
+### 7. Engajamento, cuidado e BI
+- **Gamificação** com pontos, medalhas, pódio e ranking por ministério.
+- **Felicitômetro** com registro de humor, histórico e alertas de cuidado para a liderança.
+- **Relatórios de saúde da escala**: cobertura, absenteísmo, trocas, vagas descobertas, sobrecarga e ociosidade.
 
-- **Auth/Usuários:** POST `/api/auth/register|login|refresh|forgot-password|reset-password`; GET/PUT `/api/users/me`; GET `/api/users/search?q=`.
-- **Equipes:** CRUD `/api/teams`; convites `/api/teams/:id/invite` e `/api/teams/join/:code`; membros `/api/teams/:id/members` (GET/PUT/DELETE).
-- **Funções:** CRUD `/api/teams/:teamId/roles`; GET/PUT/DELETE `/api/roles/:id`; POST/GET `/api/users/me/roles`.
-- **Disponibilidade:** CRUD `/api/availability`; overview `/api/teams/:teamId/availability/overview`.
-- **Escalas/Eventos:** CRUD `/api/teams/:teamId/regular-schedules` e `/api/teams/:teamId/events`; conteúdo `/api/schedules/:id/content`.
-- **Geração:** POST `/api/teams/:teamId/schedules/generate`; GET `/api/teams/:teamId/schedules/:month/:year`; PUT `/api/schedules/:id`; POST `/api/schedules/:id/publish`; GET `/api/assignments/upcoming`; POST `/api/assignments/:id/confirm|cancel`.
-- **Notificações:** GET `/api/notifications`; PUT `/api/notifications/:id/read`; GET/PUT `/api/notification-preferences`.
+---
 
-## 7. Infra e Ambiente de Desenvolvimento
+## 🎨 Design system
 
-- `docker-compose` com serviços: `postgres`, `redis`, `backend`, `frontend`, `celery`, `celery-beat`; volumes para dados do Postgres.
-- Variáveis de ambiente: `DATABASE_URL`, `REDIS_URL`, segredos (JWT, OAuth, SMTP), `STORAGE_BUCKET`.
-- Script inicial: instalar dependências (`npm install`, `pip install -r requirements.txt`), copiar `.env.example`, migrar DB, criar superusuário, subir compose.
-- CI/CD: lint + testes (unit/integration) + migrations check; build de imagens; deploy em staging/produção com migrações automatizadas.
+- **Paleta oficial da MEPB**: verde-petróleo `#042120` e `#0a4e50` (primárias), `#349194` e `#81b4b1` (selo e apoios),
+  areia `#e3dac5`, vinho `#51181e` (acento) e `#f2f2f2`. Página em `#f4f2ed`, linhas em `#e7e3d9`. Tons pastéis
+  derivados da própria paleta para chips, ícones e gráficos.
+- **Tipografia**: Plus Jakarta Sans (títulos), Inter (texto) e **Lora** (títulos editoriais em serifa), com fallback de
+  sistema.
+- **Marca**: selo e logotipo oficiais da MEPB em `frontend/src/assets` e `frontend/public` (favicon, apple-touch-icon e
+  imagem de compartilhamento).
+- **Componentes**: cards arredondados (24px), botões pill, sombras suaves, modais/drawers, tabs, tabelas densas,
+  gráficos SVG próprios (linha, barras, donut, ranking) — sem dependências pesadas de UI.
+- **Responsivo**: sidebar fixa no desktop, drawer + bottom navigation no mobile, tabelas com scroll horizontal e
+  impressão limpa.
+- Tokens em `frontend/src/styles/tokens.css`; componentes base em `frontend/src/components/ui`.
 
-## 8. Testes Automatizados
+---
 
-- **Unitários:** lógica de disponibilidade, ordenação de candidatos, limites de rodízio, notificações (mock de serviços externos).
-- **Integração:** fluxo de geração completo gravando em DB; envio de notificação criando registro `notifications` e agendando lembretes; confirmação/cancelamento de atribuições.
-- **Contratos/API:** schemas OpenAPI/Swagger ou Pact para clientes web/mobile.
-- **E2E (opcional):** Cypress/Playwright cobrindo geração e aprovação de escala.
+## 🧱 Stack e estrutura
 
-## 9. Monitoramento e Logs
+- **React 18 + TypeScript + Vite 5**
+- **React Router 6** (rotas protegidas)
+- **lucide-react** (ícones) e **qrcode** (QR Code de check-in)
+- **Vitest + Testing Library + jsdom** (smoke tests de todas as rotas + fluxos de acesso)
+- Sem MUI: CSS próprio, tokens e componentes leves
 
-- Métricas: tempo de geração, taxa de sucesso de notificações, confirmações, uso horário, falhas de jobs, filas.
-- Logs estruturados JSON com `service`, `team_id`, `month`, `year`, `duration_ms`, `volunteers_count`, `assignments_generated`, `algorithm_version`, `warnings`.
-- Alertas: falha de envio > limiar, geração acima de SLA, backlog de fila.
+```
+frontend/
+├── index.html
+├── vite.config.ts
+├── vitest.config.ts
+└── src/
+    ├── main.tsx / App.tsx          # rotas e providers
+    ├── styles/                     # tokens (claro/escuro), global, auth
+    ├── lib/
+    │   ├── types.ts                # modelo de domínio + acessos
+    │   ├── seed.ts                 # igreja de demonstração + eventos
+    │   ├── store.tsx               # estado global, ações e persistência
+    │   ├── theme.tsx               # claro / escuro / sistema
+    │   ├── whatsapp.ts             # links, normalização e mensagens
+    │   ├── scheduler.ts            # motor de escala, ranking e saúde
+    │   └── utils.ts                # datas, formatação, export CSV
+    ├── components/
+    │   ├── ui/                     # botões, cards, modais, gráficos...
+    │   ├── WhatsAppSheet.tsx       # bandeja de envio de mensagens
+    │   └── layout/AppShell.tsx     # sidebar, topbar, bottom nav
+    └── pages/                      # 22 telas (Auth + app)
+```
 
-## 10. Plano de Implementação por Fases
+### Rotas principais
 
-- **Fase 1 (MVP - 4 semanas):** autenticação, usuários, equipes/membros, funções, disponibilidade básica, CRUD de escalas regulares e eventos.
-- **Fase 2 (Geração - 3 semanas):** algoritmo básico, UI de aprovação, notificações por e-mail, confirmação de presença.
-- **Fase 3 (Otimização - 2 semanas):** rodízio avançado, WhatsApp, app mobile básico, substituição automatizada.
-- **Fase 4 (Refinamento - 2 semanas):** dashboard de analytics, templates customizáveis, API pública, documentação completa.
+| Rota | Tela |
+| --- | --- |
+| `/` · `/login` | Login, criar conta, solicitar acesso e esqueci minha senha |
+| `/cadastro` | Formulário público de cadastro |
+| `/app` | Dashboard (líder) ou início (voluntário) |
+| `/app/escalas` | Grade mensal + escala automática |
+| `/app/eventos` · `/app/eventos/:id` | Agenda e detalhe (escalação, roteiro, repertório, check-in) |
+| `/app/disponibilidade` | Coleta de disponibilidade |
+| `/app/trocas` | Trocas inteligentes |
+| `/app/voluntarios` · `/app/voluntarios/:id` | Pessoas e perfil 360º |
+| `/app/triagem` · `/app/formulario` | Triagem e construtor do formulário |
+| `/app/departamentos` · `/app/modelos` · `/app/equipes` | Estrutura, templates, times e tags |
+| `/app/repertorio` | Louvor: repertório e cifras |
+| `/app/engajamento` · `/app/cuidado` | Gamificação e felicitômetro |
+| `/app/relatorios` · `/app/aniversariantes` | BI e relacionamento |
+| `/app/configuracoes` | Igreja, automações, **Acessos** (solicitações e senhas), termo/LGPD, conta e dados |
+| `/app/notificacoes` · `/app/minha-agenda` | Central de notificações e agenda do voluntário |
 
-## 11. Recursos e Custos
+---
 
-- Equipe: 1 backend sênior (Python/Node), 1 frontend sênior (React), 1 mobile (React Native), 1 designer UI/UX, 1 DevOps/Infra.
-- Custos mensais estimados: cloud $200–500, terceiros (Twilio/SendGrid) $50–200, monitoramento $50–100. Total $300–800/mês (estimado, variar por uso).
+## 🧪 Testes e build
 
-## 12. Segurança e Conformidade
+```bash
+cd frontend
+npm run test      # 24 rotas + 5 fluxos de acesso (login, cadastro, senha, tema)
+npm run build     # type-check + bundle de produção
+npm run preview   # servir o build
+```
 
-- JWT com refresh, rate limiting em endpoints sensíveis, validação de input, hashing de senhas (Argon2/BCrypt), criptografia de dados sensíveis em repouso e trânsito.
-- Auditoria para ações administrativas (ex.: mudanças em `assignments`, `roles`, `teams`).
-- Backups diários e testes de restauração; política de retenção.
-- LGPD/GDPR: consentimento para notificações, opt-out, exclusão de dados, minimização de coleta.
+O CI (`.github/workflows/deploy.yml`) roda o build a cada push na `main`.
 
-## 13. Documentação para Usuários
+---
 
-- **Administrador:** criar/gerir equipes, configurar funções, gerar/aprovar escalas, gerir membros, ajustes de notificações e preferências.
-- **Voluntário:** configurar perfil, marcar disponibilidade, selecionar funções, confirmar/cancelar escalas, definir preferências de notificação.
+## 🗄️ Banco de dados
+
+O esquema PostgreSQL completo está em [`db/schema.sql`](db/schema.sql) — pronto para Supabase, Neon ou
+Postgres local:
+
+- 25 tabelas multi-igreja (`churches` como raiz), chaves uuid, timestamps e triggers de `updated_at`;
+- **RLS** ligada em todas as tabelas, com funções `is_church_member()` / `is_church_manager()`;
+- RPC `request_access()` para o formulário público e o “solicitar acesso” rodarem sem login;
+- views `v_event_coverage` e `v_volunteer_load` para os relatórios;
+- `message_log` para auditar tudo que foi enviado pelo WhatsApp.
+
+Validado com o parser real do PostgreSQL (`pglast`).
+
+### Onde hospedar (recomendação)
+
+| Peça | Serviço | Custo |
+| --- | --- | --- |
+| Site | **Vercel** (ou GitHub Pages já configurado) | grátis |
+| Banco + Auth + Storage | **Supabase** | grátis no tier inicial |
+| API futura (WhatsApp Cloud, cron) | **Render** ou **Fly.io** | grátis com limites |
+| E-mail | **Resend** / **Brevo** | grátis com limite diário |
+
+Passo a passo completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
+
+---
+
+## 🔌 Camada de dados e migração
+
+- Toda leitura vem de um objeto `DB` tipado (`src/lib/types.ts`); toda escrita passa por ações do `store.tsx`.
+- Hoje a persistência é `localStorage` (`mepb.db.v4`), com migração automática das chaves antigas.
+- O banco em `db/schema.sql` espelha o mesmo modelo: trocar o store por chamadas ao Supabase não muda nenhuma tela.
+- `docs/arquitetura.md` traz o mapa da migração e a nota sobre o `backend/` legado (não usado pela build atual).
+
+---
+
+## 🚀 Deploy
+
+- **Vercel** (recomendado): root `frontend`, build `npm run build`, output `dist`, variáveis de `frontend/.env.example`.
+- **GitHub Pages**: workflow em `.github/workflows/deploy.yml` (fallback SPA via `404.html`).
+- **Netlify/Render**: build `npm run build` em `frontend/`, publicar `frontend/dist` com rewrite de SPA.
+
+---
+
+## 🗺️ Próximos passos sugeridos
+
+1. Ligar o Supabase (Auth + Postgres) seguindo `docs/banco-e-deploy.md`.
+2. WhatsApp Cloud API quando o volume de avisos passar do que o modo link resolve (`docs/whatsapp.md`).
+3. Upload de foto dos voluntários no Storage.
+4. Push real (Web Push / FCM) no lugar das notificações internas.
+5. Exportação em PDF nativo e integração com Holyrics.
+
+---
+
+Feito com cuidado para quem cuida de gente.
