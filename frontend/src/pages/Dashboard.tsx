@@ -58,6 +58,14 @@ export const Dashboard: React.FC = () => {
   );
 
   const health = scheduleHealth(db, month);
+  const monthSlots = db.events.filter((e) => e.date.startsWith(month) && e.status !== 'cancelled').flatMap((e) => e.slots);
+  const slotCounts = {
+    checked: monthSlots.filter((s) => s.status === 'checked_in').length,
+    confirmed: monthSlots.filter((s) => s.status === 'confirmed').length,
+    assigned: monthSlots.filter((s) => s.status === 'assigned').length,
+    open: monthSlots.filter((s) => s.status === 'open').length,
+    absent: monthSlots.filter((s) => s.status === 'absent').length,
+  };
   const pending = db.volunteers.filter((v) => v.status === 'pending');
   const openSwaps = db.swaps.filter((s) => s.status === 'open');
   const birthdays = db.volunteers
@@ -497,9 +505,11 @@ export const Dashboard: React.FC = () => {
                 <Donut
                   size={124}
                   segments={[
-                    { value: health.filled - health.confirmedCoverage / 100 * health.slots, color: '#4B3ED8' },
-                    { value: health.open, color: '#F4814B' },
-                    { value: Math.max(0, health.slots - health.filled - health.open), color: '#EFEAFe' },
+                    { value: slotCounts.checked, color: '#16976B' },
+                    { value: slotCounts.confirmed, color: '#4B3ED8' },
+                    { value: slotCounts.assigned, color: '#A99FF8' },
+                    { value: slotCounts.open, color: '#F4814B' },
+                    { value: slotCounts.absent, color: '#D94550' },
                   ]}
                   center={
                     <div>
@@ -512,9 +522,10 @@ export const Dashboard: React.FC = () => {
                 />
                 <div className="col gap-8">
                   {[
-                    ['Preenchidas', health.filled, '#4B3ED8'],
-                    ['Em aberto', health.open, '#F4814B'],
-                    ['Confirmadas', health.slots - health.open, '#E6F7EF'],
+                    ['Presentes', slotCounts.checked, '#16976B'],
+                    ['Confirmadas', slotCounts.confirmed, '#4B3ED8'],
+                    ['Escaladas', slotCounts.assigned, '#A99FF8'],
+                    ['Em aberto', slotCounts.open, '#F4814B'],
                   ].map(([label, value, color]) => (
                     <div className="row gap-6" key={label as string}>
                       <span style={{ width: 8, height: 8, borderRadius: 3, background: color as string }} />
