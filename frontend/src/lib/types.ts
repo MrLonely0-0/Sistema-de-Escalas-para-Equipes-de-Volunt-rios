@@ -253,6 +253,12 @@ export interface ChurchSettings {
   autoScheduleBalance: number;
   requireApproval: boolean;
   checkinRadius: number;
+  /** Envio automático pelo WhatsApp Web (QR Code) */
+  autoRemind: boolean;
+  /** Manda também no dia do culto, além do dia anterior */
+  remindOnEventDay: boolean;
+  /** Horário do envio automático (HH:MM, fuso da igreja) */
+  remindTime: string;
 }
 
 export interface DB {
@@ -281,6 +287,8 @@ export type Role = 'admin' | 'leader' | 'volunteer';
 export interface SessionUser {
   volunteerId: ID;
   role: Role;
+  /** ADM Master: mesmos poderes do ADM, com acesso a papéis (master no banco) */
+  isMaster?: boolean;
 }
 
 /* ---------------- Autenticação e acessos ---------------- */

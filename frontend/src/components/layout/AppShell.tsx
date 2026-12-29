@@ -43,7 +43,7 @@ interface NavEntry {
 }
 
 export const AppShell: React.FC = () => {
-  const { db, role, me, logout, updateVolunteer } = useApp();
+  const { db, role, me, session, logout, updateVolunteer } = useApp();
   const { resolved: theme, toggle: toggleTheme } = useTheme();
   const look = useLookups();
   const nav = useNavigate();
@@ -235,13 +235,19 @@ export const AppShell: React.FC = () => {
           </div>
 
           <div className="user-chip">
-            <Avatar name={me?.name || 'Usuário'} color={me?.avatarColor} size={34} />
+            <Avatar name={me?.name || 'Usuário'} color={me?.avatarColor} photo={me?.photo} size={34} />
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="strong truncate" style={{ fontSize: 12.5 }}>
                 {me?.name || 'Usuário'}
               </div>
               <div className="tiny truncate" style={{ fontWeight: 500 }}>
-                {role === 'admin' ? 'Administrador' : role === 'leader' ? 'Líder de ministério' : 'Voluntário'}
+                {session?.isMaster
+                  ? 'ADM Master'
+                  : role === 'admin'
+                    ? 'Administrador'
+                    : role === 'leader'
+                      ? 'Líder de ministério'
+                      : 'Voluntário'}
               </div>
             </div>
             <button
@@ -249,7 +255,7 @@ export const AppShell: React.FC = () => {
               aria-label="Sair"
               title="Sair"
               onClick={() => {
-                logout();
+                void logout();
                 nav('/');
               }}
             >
@@ -285,7 +291,7 @@ export const AppShell: React.FC = () => {
               <div className="card pad-sm" style={{ position: 'absolute', top: 46, right: 0, width: 300, zIndex: 50, boxShadow: 'var(--sh-md)' }}>
                 {results.map((v) => (
                   <div key={v.id} className="list-row click" onClick={() => nav(`/app/voluntarios/${v.id}`)}>
-                    <Avatar name={v.name} color={v.avatarColor} size={28} />
+                    <Avatar name={v.name} color={v.avatarColor} photo={v.photo} size={28} />
                     <div className="grow" style={{ minWidth: 0 }}>
                       <div className="strong truncate" style={{ fontSize: 12.5 }}>
                         {v.name}
@@ -322,7 +328,7 @@ export const AppShell: React.FC = () => {
               onClick={() => nav('/app/configuracoes')}
               aria-label="Meu perfil"
             >
-              <Avatar name={me?.name || 'Usuário'} color={me?.avatarColor} size={30} />
+              <Avatar name={me?.name || 'Usuário'} color={me?.avatarColor} photo={me?.photo} size={30} />
             </button>
           </div>
         </header>

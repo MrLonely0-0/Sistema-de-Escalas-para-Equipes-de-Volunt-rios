@@ -987,7 +987,35 @@ Declaro que li e compreendi integralmente o presente termo e concordo com seus t
       autoScheduleBalance: 70,
       requireApproval: true,
       checkinRadius: 150,
+      autoRemind: true,
+      remindOnEventDay: true,
+      remindTime: '09:00',
     },
     songs,
   };
 }
+
+/**
+ * Estado inicial de produção: mesma estrutura de configurações, formulário e
+ * termo, mas sem pessoas, eventos ou escalas de demonstração.
+ */
+export const emptySeed = (): DB => {
+  const base = buildSeed();
+  return {
+    ...base,
+    users: [],
+    accessRequests: [],
+    passwordResets: [],
+    departments: [],
+    roles: [],
+    tags: [],
+    teams: [],
+    volunteers: [],
+    availability: [],
+    templates: [],
+    events: [],
+    swaps: [],
+    notifications: [],
+    songs: [],
+  };
+};

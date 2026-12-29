@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Building2,
@@ -18,17 +18,37 @@ import {
   UserPlus,
   Users,
   Wand2,
+  Cloud,
+  HardDrive,
+  QrCode,
+  PlugZap,
+  Unplug,
+  PlayCircle,
+  Download,
+  ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { useTheme, type ThemeMode } from '../lib/theme';
 import { Avatar, Btn, Card, Chip, Field, Modal, PageHead, SectionTitle, Switch, Tabs } from '../components/ui';
-import { relativeTime } from '../lib/utils';
+import { downloadFile, relativeTime, toCSV } from '../lib/utils';
 import { formatPhone, isValidPhone, messageApproval, openWhatsApp } from '../lib/whatsapp';
+import { PhotoPicker } from '../components/PhotoPicker';
+import {
+  disconnectWhatsApp,
+  fetchWhatsAppStatus,
+  runWhatsAppNow,
+  testWhatsApp,
+  whatsappServiceEnabled,
+  type WhatsAppStatus,
+} from '../lib/whatsappService';
 
 export const Settings: React.FC = () => {
   const {
     db,
     me,
+    role,
+    session,
+    cloudMode,
     saveSettings,
     saveTerm,
     resetDemo,
@@ -38,12 +58,99 @@ export const Settings: React.FC = () => {
     changePassword,
   } = useApp();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
+  const cloudDb = Boolean(import.meta.env.VITE_SUPABASE_URL);
+  const roleName = (id?: string) => db.roles.find((r) => r.id === id)?.name ?? '—';
+  const depName = (id?: string) => db.departments.find((d) => d.id === id)?.name ?? '—';
+
+  const exportBackup = () => {
+    downloadFile(
+      `mepb-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(db, null, 2),
+      'application/json;charset=utf-8;',
+    );
+    notify('Backup completo baixado', 'success');
+  };
+
+  const exportVolunteers = () => {
+    const rows: (string | number)[][] = [
+      ['nome', 'email', 'whatsapp', 'status', 'ministerios', 'funcoes', 'pontos', 'entrou_em'],
+      ...db.volunteers.map((v) => [
+        v.name,
+        v.email,
+        v.phone,
+        v.status,
+        v.departmentIds.map(depName).join(' / '),
+        v.roles.map((r) => roleName(r.roleId)).join(' / '),
+        v.points,
+        v.joinedAt,
+      ]),
+    ];
+    downloadFile(`voluntarios-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows));
+    notify('Voluntários exportados', 'success');
+  };
+
+  const exportSchedules = () => {
+    const rows: (string | number)[][] = [
+      ['data', 'culto', 'inicio', 'fim', 'ministerio', 'funcao', 'voluntario', 'status'],
+      ...db.events.flatMap((e) =>
+        e.slots.map((s) => [
+          e.date,
+          e.title,
+          e.startTime,
+          e.endTime,
+          depName(s.departmentId),
+          roleName(s.roleId),
+          db.volunteers.find((v) => v.id === s.volunteerId)?.name ?? '',
+          s.status,
+        ]),
+      ),
+    ];
+    downloadFile(`escalas-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows));
+    notify('Escalas exportadas', 'success');
+  };
   const [tab, setTab] = useState('church');
   const [draft, setDraft] = useState(db.settings);
   const [termDraft, setTermDraft] = useState(db.term);
   const [resetOpen, setResetOpen] = useState(false);
   const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' });
   const [pwdError, setPwdError] = useState('');
+  const [pwdBusy, setPwdBusy] = useState(false);
+  const [wa, setWa] = useState<WhatsAppStatus | null>(null);
+  const [waError, setWaError] = useState('');
+  const [waBusy, setWaBusy] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'integracoes' || !whatsappServiceEnabled) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const status = await fetchWhatsAppStatus();
+        if (!alive) return;
+        setWa(status);
+        setWaError('');
+      } catch (err) {
+        if (!alive) return;
+        setWaError(err instanceof Error ? err.message : 'Não foi possível falar com o serviço.');
+      }
+    };
+    void load();
+    const timer = setInterval(() => void load(), 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [tab]);
+
+  const withBusy = async (action: () => Promise<unknown>) => {
+    setWaBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Falha na integração', 'danger');
+    } finally {
+      setWaBusy(false);
+    }
+  };
 
   const pendingAccess = db.accessRequests.filter((r) => r.status === 'pending');
   const pendingResets = db.passwordResets.filter((r) => r.status === 'pending');
@@ -77,6 +184,7 @@ export const Settings: React.FC = () => {
           { id: 'access', label: `Acessos${totalPending ? ` (${totalPending})` : ''}`, icon: <UserPlus size={15} /> },
           { id: 'term', label: 'Termo & LGPD', icon: <FileText size={15} /> },
           { id: 'account', label: 'Minha conta', icon: <Users size={15} /> },
+          { id: 'integracoes', label: 'Integrações', icon: <PlugZap size={15} /> },
           { id: 'data', label: 'Dados', icon: <Database size={15} /> },
         ]}
         active={tab}
@@ -204,6 +312,29 @@ export const Settings: React.FC = () => {
                   <option value="cloud">WhatsApp Cloud API (automático)</option>
                 </select>
               </Field>
+              <div className="row gap-10 wrap" style={{ alignItems: 'center' }}>
+                <Btn
+                  size="xs"
+                  variant="outline"
+                  icon={<Send size={13} />}
+                  onClick={() => {
+                    const digits = draft.whatsappNumber.replace(/\D/g, '');
+                    if (digits.length < 12) {
+                      notify('Cadastre o número oficial com DDI + DDD (ex.: 5581999999999)', 'danger');
+                      return;
+                    }
+                    openWhatsApp(
+                      digits,
+                      `Teste do app MEPB ✅\n\nSe esta mensagem chegou, o número oficial está correto.\n\n_${draft.whatsappSignature}_`,
+                    );
+                  }}
+                >
+                  Testar link de envio
+                </Btn>
+                <span className="tiny" style={{ fontWeight: 500 }}>
+                  Grátis: abre o WhatsApp com o texto pronto, sem disparar nada sozinho.
+                </span>
+              </div>
               <div className="row between">
                 <div>
                   <div className="strong" style={{ fontSize: 13 }}>
@@ -273,7 +404,233 @@ export const Settings: React.FC = () => {
               <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
                 {draft.whatsappMode === 'link'
                   ? 'No modo link, cada envio abre o WhatsApp com a mensagem pronta — sem custo, sem servidor e sem risco de bloqueio.'
-                  : 'No modo Cloud API as mensagens saem do servidor. Veja docs/whatsapp.md para configurar.'}
+                  : 'No modo Cloud API as mensagens saem do servidor: a Meta cobra por mensagem entregue (lembrete utility ≈ R$ 0,035). Veja docs/whatsapp.md.'}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === 'integracoes' && (
+        <div className="grid side mt-20">
+          <Card pad>
+            <SectionTitle
+              title="WhatsApp da igreja"
+              sub="Conecte um número por QR Code e o app envia os lembretes sozinho — sem custo por mensagem"
+            />
+
+            {!whatsappServiceEnabled ? (
+              <div className="col gap-12">
+                <div className="au-alert" style={{ background: 'var(--gold-050, #fbf4e4)', color: 'var(--gold-ink, #6b5320)' }}>
+                  <PlugZap size={16} />
+                  <span>O serviço de WhatsApp ainda não está configurado nesta build.</span>
+                </div>
+                <p className="sub" style={{ fontSize: 12.5, lineHeight: 1.65 }}>
+                  Suba a pasta <code>whatsapp/</code> no Render (veja <code>whatsapp/README.md</code>) e defina{' '}
+                  <code>VITE_WHATSAPP_SERVICE_URL</code> com o endereço do serviço. Depois volte aqui para ler o QR Code.
+                </p>
+                <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                  Enquanto isso, o modo link (<code>wa.me</code>) continua funcionando em Automações — gratuito e sem servidor.
+                </div>
+              </div>
+            ) : (
+              <div className="col gap-14">
+                <div className="row between wrap gap-10">
+                  <span
+                    className="chip"
+                    style={{
+                      background:
+                        wa?.status === 'connected'
+                          ? 'var(--mint)'
+                          : wa?.status === 'qr'
+                            ? 'var(--gold-050, #fbf4e4)'
+                            : 'var(--surface-3)',
+                      color:
+                        wa?.status === 'connected'
+                          ? 'var(--mint-ink)'
+                          : wa?.status === 'qr'
+                            ? 'var(--gold-ink, #6b5320)'
+                            : 'var(--muted)',
+                    }}
+                  >
+                    <Smartphone size={13} />
+                    {wa?.status === 'connected'
+                      ? `Conectado${wa.phone ? ` · ${formatPhone(wa.phone)}` : ''}`
+                      : wa?.status === 'qr'
+                        ? 'Aguardando leitura do QR'
+                        : wa?.status === 'error'
+                          ? 'Erro na conexão'
+                          : 'Iniciando…'}
+                  </span>
+                  <div className="row gap-8">
+                    <Btn
+                      size="xs"
+                      variant="ghost"
+                      icon={<RefreshCw size={13} />}
+                      disabled={waBusy}
+                      onClick={() => withBusy(async () => setWa(await fetchWhatsAppStatus()))}
+                    >
+                      Atualizar
+                    </Btn>
+                    {wa?.status === 'connected' && (
+                      <Btn
+                        size="xs"
+                        variant="outline"
+                        icon={<Unplug size={13} />}
+                        disabled={waBusy}
+                        onClick={() =>
+                          withBusy(async () => {
+                            await disconnectWhatsApp();
+                            notify('WhatsApp desconectado', 'success');
+                            setWa(await fetchWhatsAppStatus());
+                          })
+                        }
+                      >
+                        Desconectar
+                      </Btn>
+                    )}
+                  </div>
+                </div>
+
+                {wa?.status === 'qr' && wa.qr && (
+                  <div className="col gap-10" style={{ alignItems: 'center' }}>
+                    <div
+                      style={{
+                        background: '#fff',
+                        padding: 12,
+                        borderRadius: 16,
+                        border: '1px solid var(--line)',
+                      }}
+                    >
+                      <img src={wa.qr} alt="QR Code para conectar o WhatsApp" width={240} height={240} />
+                    </div>
+                    <ol className="tiny" style={{ fontWeight: 500, lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
+                      <li>Abra o WhatsApp no celular da igreja</li>
+                      <li>
+                        Toque em <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong>
+                      </li>
+                      <li>Leia o código acima (ele renova sozinho a cada ~20 s)</li>
+                    </ol>
+                  </div>
+                )}
+
+                {wa?.status === 'connected' && (
+                  <div className="col gap-12">
+                    <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.65 }}>
+                      Última verificação: {wa.lastRun ? relativeTime(wa.lastRun) : 'ainda não rodou'} ·{' '}
+                      {wa.lastRunResult?.sent ?? 0} mensagem(ns) enviada(s)
+                      {wa.lastRunResult?.reason ? ` (${wa.lastRunResult.reason})` : ''}
+                    </div>
+                    <div className="row gap-8 wrap">
+                      <Btn
+                        size="xs"
+                        variant="primary"
+                        icon={<PlayCircle size={13} />}
+                        disabled={waBusy}
+                        onClick={() =>
+                          withBusy(async () => {
+                            const res = await runWhatsAppNow();
+                            notify(
+                              res.sent ? `${res.sent} lembrete(s) enviado(s)` : res.reason || 'Nada a enviar agora',
+                              res.sent ? 'success' : 'default',
+                            );
+                            setWa(await fetchWhatsAppStatus());
+                          })
+                        }
+                      >
+                        Rodar lembretes agora
+                      </Btn>
+                      <Btn
+                        size="xs"
+                        variant="outline"
+                        icon={<Send size={13} />}
+                        disabled={waBusy || !me?.phone}
+                        onClick={() =>
+                          withBusy(async () => {
+                            await testWhatsApp(me?.phone ?? '');
+                            notify('Mensagem de teste enviada', 'success');
+                          })
+                        }
+                      >
+                        Enviar teste para mim
+                      </Btn>
+                    </div>
+                  </div>
+                )}
+
+                {waError && <div className="tiny" style={{ color: 'var(--danger)' }}>{waError}</div>}
+                {wa?.lastError && !waError && (
+                  <div className="tiny" style={{ color: 'var(--muted)' }}>
+                    Último aviso do serviço: {wa.lastError}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+
+          <div className="col gap-16">
+            <Card pad>
+              <SectionTitle title="Lembretes automáticos" sub="Quando o app fala com quem está escalado" />
+              <div className="row between">
+                <div>
+                  <div className="strong" style={{ fontSize: 13 }}>
+                    Enviar lembrete um dia antes
+                  </div>
+                  <div className="tiny" style={{ fontWeight: 500 }}>
+                    Disparado a partir do horário escolhido
+                  </div>
+                </div>
+                <Switch
+                  on={draft.autoRemind}
+                  onChange={(v) => {
+                    const next = { ...draft, autoRemind: v };
+                    setDraft(next);
+                    saveSettings(next);
+                  }}
+                />
+              </div>
+              <div className="row between mt-14">
+                <div>
+                  <div className="strong" style={{ fontSize: 13 }}>
+                    Enviar também no dia do culto
+                  </div>
+                  <div className="tiny" style={{ fontWeight: 500 }}>
+                    Um reforço na manhã do evento
+                  </div>
+                </div>
+                <Switch
+                  on={draft.remindOnEventDay}
+                  onChange={(v) => {
+                    const next = { ...draft, remindOnEventDay: v };
+                    setDraft(next);
+                    saveSettings(next);
+                  }}
+                />
+              </div>
+              <Field label="Horário do envio" hint="Fuso da igreja (America/Recife)">
+                <input
+                  className="input"
+                  type="time"
+                  value={draft.remindTime}
+                  onChange={(e) => {
+                    const next = { ...draft, remindTime: e.target.value };
+                    setDraft(next);
+                    saveSettings(next);
+                  }}
+                />
+              </Field>
+              <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                Avisos de <strong>cancelamento</strong> saem na hora em que o culto é cancelado no app.
+              </div>
+            </Card>
+
+            <Card pad>
+              <SectionTitle title="Como funciona" />
+              <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.7 }}>
+                Este modo usa uma sessão do WhatsApp Web mantida pelo serviço <code>whatsapp/</code> (biblioteca Baileys).
+                É <strong>gratuito</strong> e sai do número pareado — mas, por não ser a API oficial da Meta, use um número
+                secundário da igreja e mantenha a conversa em tom humano. Para volume alto, a Cloud API oficial
+                (<code>docs/whatsapp.md</code>) é o caminho seguro.
               </div>
             </Card>
           </div>
@@ -369,7 +726,7 @@ export const Settings: React.FC = () => {
           <Card pad>
             <SectionTitle title="Meu perfil" sub="Seus dados de acesso e liderança" />
             <div className="row gap-16">
-              <Avatar name={me?.name || ''} color={me?.avatarColor} size={64} />
+              {me ? <PhotoPicker volunteer={me} size={64} /> : <Avatar name="?" size={64} />}
               <div>
                 <div className="strong" style={{ fontSize: 16 }}>
                   {me?.name}
@@ -379,7 +736,7 @@ export const Settings: React.FC = () => {
                 </div>
                 <div className="row gap-6 mt-8">
                   <Chip size="sm" tone="lilac">
-                    Administrador
+                    {session?.isMaster ? 'ADM Master' : role === 'admin' ? 'Administrador' : role === 'leader' ? 'Líder' : 'Voluntário'}
                   </Chip>
                   {me?.departmentIds.map((d) => {
                     const dep = db.departments.find((x) => x.id === d);
@@ -497,15 +854,20 @@ export const Settings: React.FC = () => {
                   variant="primary"
                   size="sm"
                   icon={<KeyRound size={14} />}
-                  onClick={() => {
+                  onClick={async () => {
                     setPwdError('');
                     if (pwd.next !== pwd.confirm) {
                       setPwdError('As senhas novas não conferem.');
                       return;
                     }
-                    const res = changePassword(pwd.current, pwd.next);
-                    if (!res.ok) setPwdError(res.error || 'Não foi possível alterar.');
-                    else setPwd({ current: '', next: '', confirm: '' });
+                    setPwdBusy(true);
+                    try {
+                      const res = await changePassword(pwd.current, pwd.next);
+                      if (!res.ok) setPwdError(res.error || 'Não foi possível alterar.');
+                      else setPwd({ current: '', next: '', confirm: '' });
+                    } finally {
+                      setPwdBusy(false);
+                    }
                   }}
                   style={{ alignSelf: 'flex-start' }}
                 >
@@ -728,27 +1090,44 @@ export const Settings: React.FC = () => {
             </Card>
 
             <Card pad>
-              <SectionTitle title="Contas com acesso" sub={`${db.users.filter((u) => u.active).length} ativas`} />
+              <SectionTitle
+                title="Pessoas com acesso"
+                sub={
+                  cloudMode
+                    ? `${db.volunteers.filter((v) => v.status === 'active').length} ativas · senha gerenciada pelo Supabase Auth`
+                    : `${db.users.filter((u) => u.active).length} ativas`
+                }
+              />
               <div className="col gap-8" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {db.users.map((u) => {
-                  const person = db.volunteers.find((v) => v.id === u.volunteerId);
-                  return (
-                    <div className="row between gap-8" key={u.id} style={{ fontSize: 12.5 }}>
-                      <div className="row gap-8" style={{ minWidth: 0 }}>
-                        <Avatar name={person?.name || u.email} color={person?.avatarColor} size={26} />
-                        <div style={{ minWidth: 0 }}>
-                          <div className="strong truncate">{person?.name || u.email}</div>
-                          <div className="tiny truncate" style={{ fontWeight: 500 }}>
-                            {u.email}
-                          </div>
+                {(cloudMode
+                  ? db.volunteers
+                      .filter((v) => v.status === 'active')
+                      .map((v) => ({ id: v.id, name: v.name, email: v.email, role: 'volunteer' as const, person: v }))
+                  : db.users.map((u) => ({
+                      id: u.id,
+                      name: db.volunteers.find((v) => v.id === u.volunteerId)?.name || u.email,
+                      email: u.email,
+                      role: u.role,
+                      person: db.volunteers.find((v) => v.id === u.volunteerId),
+                    }))
+                ).map((row) => (
+                  <div className="row between gap-8" key={row.id} style={{ fontSize: 12.5 }}>
+                    <div className="row gap-8" style={{ minWidth: 0 }}>
+                      <Avatar name={row.name} color={row.person?.avatarColor} photo={row.person?.photo} size={26} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="strong truncate">{row.name}</div>
+                        <div className="tiny truncate" style={{ fontWeight: 500 }}>
+                          {row.email}
                         </div>
                       </div>
-                      <Chip size="sm" tone={u.role === 'admin' ? 'primary' : u.role === 'leader' ? 'lilac' : 'outline'}>
-                        {u.role === 'admin' ? 'admin' : u.role === 'leader' ? 'líder' : 'voluntário'}
-                      </Chip>
                     </div>
-                  );
-                })}
+                    {!cloudMode && (
+                      <Chip size="sm" tone={row.role === 'admin' ? 'primary' : row.role === 'leader' ? 'lilac' : 'outline'}>
+                        {row.role === 'admin' ? 'admin' : row.role === 'leader' ? 'líder' : 'voluntário'}
+                      </Chip>
+                    )}
+                  </div>
+                ))}
               </div>
             </Card>
           </div>
@@ -758,35 +1137,77 @@ export const Settings: React.FC = () => {
       {tab === 'data' && (
         <div className="grid side mt-20">
           <Card pad>
-            <SectionTitle title="Dados de demonstração" sub="Tudo é salvo localmente no seu navegador" />
-            <p className="sub" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-              Esta build roda com um banco local (localStorage) preenchido com uma igreja fictícia. Você pode explorar
-              à vontade: escalas, aprovações, trocas e mensagens. Ao restaurar, todos os dados voltam ao estado inicial.
+            <SectionTitle
+              title="Onde os dados ficam hoje"
+              sub={cloudDb ? 'Supabase configurado · nuvem' : 'Este navegador (local) · ainda sem nuvem'}
+            />
+            <div className="row gap-10" style={{ alignItems: 'center' }}>
+              <span
+                className="chip"
+                style={{
+                  background: cloudDb ? 'var(--mint)' : 'var(--surface-3)',
+                  color: cloudDb ? 'var(--mint-ink)' : 'var(--muted)',
+                }}
+              >
+                {cloudDb ? <Cloud size={13} /> : <HardDrive size={13} />}
+                {cloudDb ? 'Nuvem' : 'Local'}
+              </span>
+              <span className="tiny" style={{ fontWeight: 500 }}>
+                {db.volunteers.length} pessoas · {db.events.length} cultos · {db.departments.length} ministérios
+              </span>
+            </div>
+            <p className="sub mt-12" style={{ fontSize: 12.5, lineHeight: 1.65 }}>
+              {cloudDb
+                ? 'As variáveis do Supabase estão configuradas nesta build. O passo seguinte é trocar as leituras do store pelas tabelas do Postgres — o roteiro está em docs/banco-e-deploy.md.'
+                : 'Enquanto o Supabase não está ligado, tudo o que a equipe cadastra fica no navegador de cada pessoa. Baixe o backup com frequência: ele é o que permite migrar depois sem perder histórico.'}
             </p>
-            <Btn variant="danger" className="mt-16" icon={<RefreshCw size={15} />} onClick={() => setResetOpen(true)}>
-              Restaurar dados de demonstração
-            </Btn>
+            <div className="row gap-8 wrap mt-16">
+              <Btn variant="primary" icon={<Download size={15} />} onClick={exportBackup}>
+                Baixar backup completo (JSON)
+              </Btn>
+              <Btn variant="ghost" icon={<ExternalLink size={14} />} onClick={() => window.open('https://github.com/MrLonely0-0/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/blob/main/docs/banco-e-deploy.md', '_blank')}>
+                Como ligar o banco
+              </Btn>
+            </div>
+            <div className="tiny mt-16" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+              O mesmo backup JSON serve de base para importar no Postgres. O schema pronto está em{' '}
+              <code>db/schema.sql</code> e os dados iniciais da igreja em <code>db/seed.sql</code>.
+            </div>
           </Card>
+
           <div className="col gap-16">
             <Card pad>
-              <SectionTitle title="Exportar" />
+              <SectionTitle title="Exportar planilhas" sub="CSV com acentuação, pronto para o Excel" />
               <div className="col gap-8">
-                {['Voluntários (CSV)', 'Escalas (CSV)', 'Relatórios (CSV)'].map((t) => (
-                  <div className="row between" key={t} style={{ fontSize: 12.5 }}>
-                    <span className="strong">{t}</span>
-                    <Btn size="xs" variant="outline" onClick={() => notify('Exportação iniciada', 'success')}>
-                      Baixar
-                    </Btn>
-                  </div>
-                ))}
+                <div className="row between" style={{ fontSize: 12.5 }}>
+                  <span className="strong">Pessoas e ministérios</span>
+                  <Btn size="xs" variant="outline" onClick={exportVolunteers}>
+                    Baixar CSV
+                  </Btn>
+                </div>
+                <div className="row between" style={{ fontSize: 12.5 }}>
+                  <span className="strong">Escalas (todas as vagas)</span>
+                  <Btn size="xs" variant="outline" onClick={exportSchedules}>
+                    Baixar CSV
+                  </Btn>
+                </div>
+                <div className="row between" style={{ fontSize: 12.5 }}>
+                  <span className="strong">Relatórios do mês</span>
+                  <Btn size="xs" variant="outline" onClick={() => window.location.assign('/app/relatorios')}>
+                    Abrir relatórios
+                  </Btn>
+                </div>
               </div>
             </Card>
             <Card pad>
-              <SectionTitle title="API" />
-              <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.6 }}>
-                O backend Django está disponível em <code>/backend</code>. A camada de dados do frontend está isolada em{' '}
-                <code>src/lib/store.tsx</code> para trocar por chamadas HTTP quando a API estiver publicada.
-              </div>
+              <SectionTitle title="Restaurar exemplo" />
+              <p className="sub" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+                Recria os dados de exemplo (igreja, pessoas e escalas) do zero. Tudo o que foi cadastrado neste
+                navegador será descartado.
+              </p>
+              <Btn variant="danger" className="mt-12" icon={<RefreshCw size={15} />} onClick={() => setResetOpen(true)}>
+                Restaurar dados de exemplo
+              </Btn>
             </Card>
           </div>
         </div>

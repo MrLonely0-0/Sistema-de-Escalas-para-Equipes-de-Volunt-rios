@@ -36,7 +36,19 @@ const DEMOS = [
 ];
 
 export const Auth: React.FC = () => {
-  const { session, db, login, loginWithPassword, requestAccess, requestPasswordReset, notify } = useApp();
+  const {
+    session,
+    db,
+    login,
+    loginWithPassword,
+    requestAccess,
+    requestPasswordReset,
+    notify,
+    cloudMode,
+    pendingApproval,
+    logout,
+  } = useApp();
+  const [busy, setBusy] = useState(false);
   const { resolved, toggle } = useTheme();
   const nav = useNavigate();
 
@@ -70,19 +82,24 @@ export const Auth: React.FC = () => {
     setSuccess(null);
   };
 
-  const submitLogin = (e: React.FormEvent) => {
+  const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!loginForm.email.trim() || !loginForm.password) {
       setError('Informe e-mail e senha.');
       return;
     }
-    const res = loginWithPassword(loginForm.email, loginForm.password);
-    if (!res.ok) setError(res.error || 'Não foi possível entrar.');
-    else nav('/app', { replace: true });
+    setBusy(true);
+    try {
+      const res = await loginWithPassword(loginForm.email, loginForm.password);
+      if (!res.ok) setError(res.error || 'Não foi possível entrar.');
+      else nav('/app', { replace: true });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const submitSignup = (e: React.FormEvent) => {
+  const submitSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (form.password.length < 6) {
@@ -97,48 +114,70 @@ export const Auth: React.FC = () => {
       setError('É preciso aceitar o termo de voluntariado e a LGPD.');
       return;
     }
-    const res = requestAccess({
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      departmentId: form.departmentId || undefined,
-      message: form.message,
-      tempPassword: form.password,
-    });
-    if (!res.ok) {
-      setError(res.error || 'Não foi possível enviar o cadastro.');
-      return;
+    setBusy(true);
+    try {
+      const res = await requestAccess({
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        departmentId: form.departmentId || undefined,
+        message: form.message,
+        tempPassword: form.password,
+        password: form.password,
+      });
+      if (!res.ok) {
+        setError(res.error || 'Não foi possível enviar o cadastro.');
+        return;
+      }
+      setSuccess({ kind: 'access', email: form.email });
+    } finally {
+      setBusy(false);
     }
-    setSuccess({ kind: 'access', email: form.email });
   };
 
-  const submitAccess = (e: React.FormEvent) => {
+  const submitAccess = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = requestAccess({
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      departmentId: form.departmentId || undefined,
-      message: form.message,
-    });
-    if (!res.ok) {
-      setError(res.error || 'Não foi possível enviar a solicitação.');
-      return;
+    setBusy(true);
+    try {
+      const res = await requestAccess({
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        departmentId: form.departmentId || undefined,
+        message: form.message,
+        password: form.password || undefined,
+      });
+      if (!res.ok) {
+        setError(res.error || 'Não foi possível enviar a solicitação.');
+        return;
+      }
+      setSuccess({ kind: 'access', email: form.email });
+    } finally {
+      setBusy(false);
     }
-    setSuccess({ kind: 'access', email: form.email });
   };
 
-  const submitForgot = (e: React.FormEvent) => {
+  const submitForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = requestPasswordReset(form.email);
-    if (!res.ok) {
-      setError(res.error || 'Não foi possível abrir o pedido.');
-      return;
+    setBusy(true);
+    try {
+      const res = await requestPasswordReset(form.email);
+      if (!res.ok) {
+        setError(res.error || 'Não foi possível abrir o pedido.');
+        return;
+      }
+      setSuccess({ kind: 'forgot', protocol: res.token, email: form.email });
+      notify(
+        cloudMode
+          ? 'Enviamos um link de redefinição para o seu e-mail'
+          : 'Pedido de redefinição registrado',
+        'success',
+      );
+    } finally {
+      setBusy(false);
     }
-    setSuccess({ kind: 'forgot', protocol: res.token, email: form.email });
-    notify('Pedido de redefinição registrado', 'success');
   };
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -243,6 +282,23 @@ export const Auth: React.FC = () => {
           )}
 
           {/* ---------- sucesso ---------- */}
+          {pendingApproval && !success && (
+            <div className="au-form">
+              <div className="au-alert" style={{ background: 'var(--mint)', color: 'var(--mint-ink)' }}>
+                <CheckCircle2 size={16} />
+                <span>Conta criada! Falta só a aprovação da liderança.</span>
+              </div>
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, marginTop: 4 }}>Acesso em análise</h2>
+              <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
+                Seu cadastro chegou para a liderança da MEPB. Assim que for aprovado, você entra com o e-mail e a senha
+                que acabou de criar. Se demorar, fale com a pessoa que te convidou.
+              </p>
+              <Btn variant="outline" block onClick={() => void logout()} icon={<ArrowLeft size={16} />}>
+                Voltar para o login
+              </Btn>
+            </div>
+          )}
+
           {success && (
             <div className="au-success">
               <div className="au-success-icon">
@@ -304,7 +360,7 @@ export const Auth: React.FC = () => {
           )}
 
           {/* ---------- login ---------- */}
-          {!success && mode === 'login' && (
+          {!success && !pendingApproval && mode === 'login' && (
             <form className="au-form" onSubmit={submitLogin} noValidate>
               <Field label="E-mail">
                 <div className="au-pass">
@@ -351,8 +407,8 @@ export const Auth: React.FC = () => {
                   Esqueci minha senha
                 </button>
               </div>
-              <Btn type="submit" variant="primary" size="lg" block iconRight={<ArrowRight size={17} />}>
-                Entrar
+              <Btn type="submit" variant="primary" size="lg" block disabled={busy} iconRight={<ArrowRight size={17} />}>
+                {busy ? 'Entrando…' : 'Entrar'}
               </Btn>
               <div className="au-links" style={{ justifyContent: 'center' }}>
                 <span className="tiny" style={{ fontWeight: 550 }}>
@@ -363,17 +419,21 @@ export const Auth: React.FC = () => {
                 </span>
               </div>
 
-              <div className="au-divider">ou teste um perfil</div>
-              <div className="au-demos">
-                {DEMOS.map((d) => (
-                  <button key={d.role} type="button" className="au-demo" onClick={() => login(d.role)}>
-                    <div>
-                      <strong>{d.label}</strong>
-                      <span>{d.who}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {!cloudMode && (
+                <>
+                  <div className="au-divider">ou teste um perfil</div>
+                  <div className="au-demos">
+                    {DEMOS.map((d) => (
+                      <button key={d.role} type="button" className="au-demo" onClick={() => login(d.role)}>
+                        <div>
+                          <strong>{d.label}</strong>
+                          <span>{d.who}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <div className="au-foot">
                 É voluntário e ainda não preencheu a ficha?{' '}
                 <Link to="/cadastro">Formulário de voluntariado</Link>
@@ -382,7 +442,7 @@ export const Auth: React.FC = () => {
           )}
 
           {/* ---------- criar conta ---------- */}
-          {!success && mode === 'signup' && (
+          {!success && !pendingApproval && mode === 'signup' && (
             <form className="au-form" onSubmit={submitSignup} noValidate>
               <Field label="Nome completo" required>
                 <div className="au-pass">
@@ -435,7 +495,7 @@ export const Auth: React.FC = () => {
           )}
 
           {/* ---------- solicitar acesso ---------- */}
-          {!success && mode === 'access' && (
+          {!success && !pendingApproval && mode === 'access' && (
             <form className="au-form" onSubmit={submitAccess} noValidate>
               <Field label="Nome completo" required>
                 <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Como a liderança te conhece" autoComplete="name" />
@@ -474,7 +534,7 @@ export const Auth: React.FC = () => {
           )}
 
           {/* ---------- esqueci a senha ---------- */}
-          {!success && mode === 'forgot' && (
+          {!success && !pendingApproval && mode === 'forgot' && (
             <form className="au-form" onSubmit={submitForgot} noValidate>
               <div className="au-alert ok">
                 <ShieldCheck size={15} />

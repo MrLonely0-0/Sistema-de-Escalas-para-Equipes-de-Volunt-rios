@@ -144,6 +144,11 @@ frontend/
     │   ├── WhatsAppSheet.tsx       # bandeja de envio de mensagens
     │   └── layout/AppShell.tsx     # sidebar, topbar, bottom nav
     └── pages/                      # 22 telas (Auth + app)
+
+db/          # supabase-setup.sql, primeiro-acesso.sql, schema.sql, seed.sql
+whatsapp/    # serviço Node: WhatsApp Web por QR Code + lembretes automáticos
+supabase/    # Edge Functions: whatsapp-send, whatsapp-webhook, reminders
+docs/        # banco-e-deploy · whatsapp · arquitetura
 ```
 
 ### Rotas principais
@@ -183,27 +188,35 @@ O CI (`.github/workflows/deploy.yml`) roda o build a cada push na `main`.
 
 ## 🗄️ Banco de dados
 
-O esquema PostgreSQL completo está em [`db/schema.sql`](db/schema.sql) — pronto para Supabase, Neon ou
-Postgres local:
+**Modelo pronto e app conectável.** O arquivo para colar no Supabase é
+[`db/supabase-setup.sql`](db/supabase-setup.sql) (schema + seed) e o primeiro acesso do ADM Master está em
+[`db/primeiro-acesso.sql`](db/primeiro-acesso.sql). O esquema completo fica em
+[`db/schema.sql`](db/schema.sql) e os dados iniciais em [`db/seed.sql`](db/seed.sql):
 
-- 25 tabelas multi-igreja (`churches` como raiz), chaves uuid, timestamps e triggers de `updated_at`;
-- **RLS** ligada em todas as tabelas, com funções `is_church_member()` / `is_church_manager()`;
-- RPC `request_access()` para o formulário público e o “solicitar acesso” rodarem sem login;
-- views `v_event_coverage` e `v_volunteer_load` para os relatórios;
-- `message_log` para auditar tudo que foi enviado pelo WhatsApp.
+- 31 tabelas multi-igreja (`churches` como raiz), chaves uuid, triggers de `updated_at`;
+- 4 níveis de acesso (`master`, `admin`, `leader`, `volunteer`) com funções `is_church_member()`,
+  `is_church_manager()`, `is_church_admin()` e `led_departments()`;
+- **RLS** ligada em todas as tabelas, RPC `request_access()` para quem ainda não tem login;
+- views `v_event_coverage` e `v_volunteer_load`; `message_log` para auditar o WhatsApp;
+- seed com 6 ministérios, 22 funções, 5 modelos de culto e os cultos dos próximos 14 dias;
+- bucket `avatars` (fotos de perfil) e RPCs `approve_access`, `bootstrap_state`, `save_state`;
+- `church_state`: estado do app em JSONB versionado, com Realtime e edição simultânea protegida.
 
-Validado com o parser real do PostgreSQL (`pglast`).
+Validado com o parser real do PostgreSQL (`pglast`). **Sem** as variáveis `VITE_SUPABASE_*` o app roda em
+modo demonstração (localStorage); **com** elas, o login é o Supabase Auth e os dados são compartilhados.
+Roteiro completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
 
 ### Onde hospedar (recomendação)
 
 | Peça | Serviço | Custo |
 | --- | --- | --- |
 | Site | **Vercel** (ou GitHub Pages já configurado) | grátis |
-| Banco + Auth + Storage | **Supabase** | grátis no tier inicial |
-| API futura (WhatsApp Cloud, cron) | **Render** ou **Fly.io** | grátis com limites |
-| E-mail | **Resend** / **Brevo** | grátis com limite diário |
+| Banco + Auth + Storage | **Supabase — São Paulo** | grátis (500 MB, 2 projetos; pausa após 7 dias sem uso) |
+| WhatsApp automático | **Supabase Edge Functions** (código em `supabase/functions/`) | grátis até 500 mil chamadas/mês |
+| Alternativa de banco | **Neon** (Postgres serverless) + Clerk | grátis com limites |
 
-Passo a passo completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
+Passo a passo completo, custos e backup em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md);
+no navegador, **Configurações → Dados** exporta backup JSON e CSV.
 
 ---
 
@@ -211,14 +224,34 @@ Passo a passo completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
 
 - Toda leitura vem de um objeto `DB` tipado (`src/lib/types.ts`); toda escrita passa por ações do `store.tsx`.
 - Hoje a persistência é `localStorage` (`mepb.db.v4`), com migração automática das chaves antigas.
+- **Configurações → Dados** baixa um backup completo em JSON e planilhas CSV (pessoas e escalas).
 - O banco em `db/schema.sql` espelha o mesmo modelo: trocar o store por chamadas ao Supabase não muda nenhuma tela.
 - `docs/arquitetura.md` traz o mapa da migração e a nota sobre o `backend/` legado (não usado pela build atual).
 
 ---
 
+## 📲 WhatsApp
+
+Três caminhos, escolhidos em **Configurações**:
+
+| Modo | Custo | Como funciona |
+| --- | --- | --- |
+| **link** (`wa.me`) — padrão | R$ 0 | abre o WhatsApp com a mensagem pronta; a liderança aperta enviar |
+| **WhatsApp Web (QR Code)** | R$ 0 | em **Integrações → WhatsApp** o ADM Master lê o QR e o app envia sozinho: 1 dia antes, no dia e avisos de cancelamento |
+| **cloud** (API oficial) | ≈ R$ 0,035 por lembrete entregue | Edge Functions em `supabase/functions/` disparam e registram em `message_log` |
+
+O serviço do QR Code está em [`whatsapp/`](whatsapp/README.md) (Node + Baileys, sessão persistida no Supabase,
+deduplicação em `message_log`, deploy pronto no Render). A Cloud API continua disponível em
+[`supabase/`](supabase/README.md). Tarifas, riscos e checklist em [`docs/whatsapp.md`](docs/whatsapp.md).
+
+> O modo QR é gratuito, mas não é a API oficial da Meta: use um **número secundário** da igreja.
+
+---
+
 ## 🚀 Deploy
 
-- **Vercel** (recomendado): root `frontend`, build `npm run build`, output `dist`, variáveis de `frontend/.env.example`.
+- **Render** (recomendado pelo time): Static Site com root `frontend`, build `npm run build`, output `dist`, rewrites `/* → /index.html` e as variáveis de `frontend/.env.example`. O serviço de WhatsApp usa o blueprint `whatsapp/render.yaml`.
+- **Vercel**: root `frontend`, build `npm run build`, output `dist`, mesmas variáveis.
 - **GitHub Pages**: workflow em `.github/workflows/deploy.yml` (fallback SPA via `404.html`).
 - **Netlify/Render**: build `npm run build` em `frontend/`, publicar `frontend/dist` com rewrite de SPA.
 
@@ -226,8 +259,9 @@ Passo a passo completo em [`docs/banco-e-deploy.md`](docs/banco-e-deploy.md).
 
 ## 🗺️ Próximos passos sugeridos
 
-1. Ligar o Supabase (Auth + Postgres) seguindo `docs/banco-e-deploy.md`.
-2. WhatsApp Cloud API quando o volume de avisos passar do que o modo link resolve (`docs/whatsapp.md`).
+1. Ligar o Supabase (Auth + Postgres) seguindo `docs/banco-e-deploy.md` — schema e seed já prontos.
+2. WhatsApp Cloud API quando o volume de avisos passar do que o modo link resolve (`docs/whatsapp.md`,
+   funções prontas em `supabase/functions/`).
 3. Upload de foto dos voluntários no Storage.
 4. Push real (Web Push / FCM) no lugar das notificações internas.
 5. Exportação em PDF nativo e integração com Holyrics.

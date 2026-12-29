@@ -18,7 +18,8 @@ import {
   UserAccount,
   Volunteer,
 } from './types';
-import { buildSeed } from './seed';
+import { buildSeed, emptySeed } from './seed';
+import { CHURCH_SLUG, isCloud, supabase } from './supabase';
 import { monthKey, monthDays, todayISO, uid, weekdayOf, periodOf, toISO, timeToMinutes } from './utils';
 
 const DB_KEY = 'mepb.db.v4';
@@ -41,16 +42,27 @@ interface AppContextValue {
   toasts: Toast[];
   notify: (message: string, tone?: Toast['tone']) => void;
   login: (role: Role) => void;
-  loginWithPassword: (email: string, password: string) => { ok: boolean; error?: string };
-  logout: () => void;
+  loginWithPassword: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  /** true quando o Supabase está configurado (app em produção) */
+  cloudMode: boolean;
+  churchId: string | null;
+  cloudReady: boolean;
+  cloudError?: string;
+  /** sessão existe mas o vínculo com a igreja ainda não foi aprovado */
+  pendingApproval: boolean;
   /* acessos / conta */
   requestAccess: (
-    payload: Omit<AccessRequest, 'id' | 'status' | 'createdAt' | 'decidedAt' | 'decidedBy'>,
-  ) => { ok: boolean; error?: string };
-  requestPasswordReset: (email: string) => { ok: boolean; error?: string; token?: string };
-  decideAccessRequest: (id: ID, action: 'approve' | 'reject', role?: Role) => void;
+    payload: Omit<AccessRequest, 'id' | 'status' | 'createdAt' | 'decidedAt' | 'decidedBy'> & {
+      password?: string;
+    },
+  ) => Promise<{ ok: boolean; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string; token?: string }>;
+  decideAccessRequest: (id: ID, action: 'approve' | 'reject', role?: Role) => Promise<void>;
   resolvePasswordReset: (id: ID) => void;
-  changePassword: (current: string, next: string) => { ok: boolean; error?: string };
+  changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Recarrega o estado compartilhado (uso interno e botão de sincronizar) */
+  refreshState: () => Promise<void>;
   update: (recipe: (db: DB) => void) => void;
   resetDemo: () => void;
   /* eventos */
@@ -150,13 +162,221 @@ const loadSession = (): SessionUser | null => {
   return null;
 };
 
+/** Junta o estado vindo do Supabase com os padrões de formulário/termo. */
+export const hydrateState = (remote: Partial<DB> | null | undefined): DB => {
+  const base = emptySeed();
+  if (!remote || typeof remote !== 'object') return base;
+  return {
+    ...base,
+    ...remote,
+    version: 5,
+    users: remote.users ?? [],
+    accessRequests: remote.accessRequests ?? [],
+    passwordResets: remote.passwordResets ?? [],
+    departments: remote.departments ?? [],
+    roles: remote.roles ?? [],
+    tags: remote.tags ?? [],
+    teams: remote.teams ?? [],
+    volunteers: remote.volunteers ?? [],
+    availability: remote.availability ?? [],
+    templates: remote.templates ?? [],
+    events: remote.events ?? [],
+    swaps: remote.swaps ?? [],
+    notifications: remote.notifications ?? [],
+    songs: remote.songs ?? [],
+    settings: { ...base.settings, ...(remote.settings ?? {}) },
+  };
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [db, setDb] = useState<DB>(() => loadDB());
-  const [session, setSession] = useState<SessionUser | null>(() => loadSession());
+  const [db, setDb] = useState<DB>(() => (isCloud ? emptySeed() : loadDB()));
+  const [session, setSession] = useState<SessionUser | null>(() => (isCloud ? null : loadSession()));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const dbRef = useRef(db);
   dbRef.current = db;
+
+  /* ================= nuvem (Supabase) ================= */
+  const [churchId, setChurchId] = useState<string | null>(null);
+  const [cloudReady, setCloudReady] = useState(!isCloud);
+  const [cloudError, setCloudError] = useState<string | undefined>();
+  const [pendingApproval, setPendingApproval] = useState(false);
+  const versionRef = useRef(0);
+  const skipSaveRef = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const applyRemote = useCallback((state: DB, version: number) => {
+    skipSaveRef.current = true;
+    versionRef.current = version;
+    setDb(state);
+    setTimeout(() => {
+      skipSaveRef.current = false;
+    }, 80);
+  }, []);
+
+  /** Lê o estado compartilhado; se ainda não existir, cria a partir das tabelas. */
+  const fetchChurchState = useCallback(
+    async (church: string): Promise<{ state: DB; version: number }> => {
+      if (!supabase) return { state: emptySeed(), version: 0 };
+      const { data: row, error } = await supabase
+        .from('church_state')
+        .select('data, version')
+        .eq('church_id', church)
+        .maybeSingle();
+      if (error) throw error;
+      if (row?.data && Object.keys(row.data as object).length > 0) {
+        const state = hydrateState(row.data as Partial<DB>);
+        // a triagem vive na tabela normalizada (quem se cadastrou depois do bootstrap)
+        try {
+          const { data: requests } = await supabase.rpc('sync_access_requests', { p_church: church });
+          if (Array.isArray(requests)) {
+            const local = new Map(state.accessRequests.map((r) => [r.id, r]));
+            for (const remote of requests) local.set(remote.id, { ...(local.get(remote.id) ?? {}), ...remote });
+            state.accessRequests = Array.from(local.values()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+          }
+        } catch {
+          /* quem não é líder não vê a triagem */
+        }
+        return { state, version: row.version ?? 1 };
+      }
+      const { data: bootstrapped, error: bootError } = await supabase.rpc('bootstrap_state', {
+        p_church: church,
+      });
+      if (bootError) throw bootError;
+      const state = hydrateState(bootstrapped as Partial<DB>);
+      await supabase.from('church_state').upsert({ church_id: church, data: state, version: 1 });
+      return { state, version: 1 };
+    },
+    [],
+  );
+
+  const refreshState = useCallback(async () => {
+    if (!isCloud || !churchId) return;
+    try {
+      const { state, version } = await fetchChurchState(churchId);
+      applyRemote(state, version);
+    } catch (err) {
+      setCloudError(String(err));
+    }
+  }, [applyRemote, churchId, fetchChurchState]);
+
+  const loadProfile = useCallback(
+    async (userId: string, email: string) => {
+      if (!supabase) return;
+      const { data: membership, error } = await supabase
+        .from('memberships')
+        .select('church_id, role, volunteer_id')
+        .eq('user_id', userId)
+        .eq('active', true)
+        .maybeSingle();
+      if (error) throw error;
+      if (!membership) {
+        setPendingApproval(true);
+        setSession(null);
+        setCloudReady(true);
+        return;
+      }
+      setPendingApproval(false);
+      setChurchId(membership.church_id);
+      const { state, version } = await fetchChurchState(membership.church_id);
+      applyRemote(state, version);
+      const clean = (email || '').trim().toLowerCase();
+      const vol =
+        state.volunteers.find((v) => v.email.toLowerCase() === clean) ||
+        state.volunteers.find((v) => v.id === membership.volunteer_id) ||
+        null;
+      setSession({
+        volunteerId: vol?.id ?? membership.volunteer_id ?? '',
+        // master entra com os mesmos poderes do ADM; o rótulo vem de isMaster
+        role: membership.role === 'leader' ? 'leader' : membership.role === 'volunteer' ? 'volunteer' : 'admin',
+        isMaster: membership.role === 'master',
+      });
+      setCloudReady(true);
+    },
+    [applyRemote, fetchChurchState],
+  );
+
+  /* sessão existente ao abrir o app */
+  useEffect(() => {
+    if (!isCloud || !supabase) return;
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!alive) return;
+        if (data.session?.user) {
+          await loadProfile(data.session.user.id, data.session.user.email ?? '');
+        } else {
+          setCloudReady(true);
+        }
+      } catch (err) {
+        if (!alive) return;
+        setCloudError(err instanceof Error ? err.message : String(err));
+        setCloudReady(true);
+      }
+    })();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setChurchId(null);
+        setPendingApproval(false);
+          setDb(emptySeed());
+      }
+    });
+
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  /* estado compartilhado em tempo real */
+  useEffect(() => {
+    if (!isCloud || !supabase || !churchId) return;
+    const channel = supabase
+      .channel(`church_state_${churchId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'church_state', filter: `church_id=eq.${churchId}` },
+        (payload) => {
+          const row = payload.new as { data?: Partial<DB>; version?: number } | null;
+          if (!row?.data || !row.version || row.version <= versionRef.current) return;
+          applyRemote(hydrateState(row.data), row.version);
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [applyRemote, churchId]);
+
+  /* grava o estado (com controle de versão) */
+  useEffect(() => {
+    if (!isCloud || !supabase || !churchId || !session || !cloudReady) return;
+    if (skipSaveRef.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      if (!supabase) return;
+      const { data, error } = await supabase.rpc('save_state', {
+        p_church: churchId,
+        p_data: dbRef.current,
+        p_version: versionRef.current,
+      });
+      if (!error && typeof data === 'number') {
+        versionRef.current = data;
+        return;
+      }
+      // conflito: outra pessoa salvou antes — pega a versão mais nova
+      try {
+        const fresh = await fetchChurchState(churchId);
+        applyRemote(fresh.state, fresh.version);
+        setCloudError(undefined);
+      } catch (err) {
+        setCloudError(err instanceof Error ? err.message : String(err));
+      }
+    }, 700);
+  }, [db, applyRemote, churchId, cloudReady, fetchChurchState, session]);
 
   /** Grava imediatamente ao sair/ocultar a página (evita perder alterações). */
   useEffect(() => {
@@ -245,8 +465,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [notify]);
 
   const loginWithPassword = useCallback<AppContextValue['loginWithPassword']>(
-    (email, password) => {
+    async (email, password) => {
       const clean = email.trim().toLowerCase();
+
+      /* ---- produção (Supabase Auth) ---- */
+      if (isCloud && supabase) {
+        setCloudError(undefined);
+        const { data, error } = await supabase.auth.signInWithPassword({ email: clean, password });
+        if (error || !data.user) {
+          const message =
+            error?.message?.toLowerCase().includes('invalid login')
+              ? 'E-mail ou senha incorretos.'
+              : error?.message?.toLowerCase().includes('email not confirmed')
+                ? 'Confirme seu e-mail antes de entrar (ou fale com a liderança).'
+                : (error?.message ?? 'Não foi possível entrar.');
+          return { ok: false, error: message };
+        }
+        try {
+          await loadProfile(data.user.id, data.user.email ?? clean);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : 'Falha ao carregar seus dados.' };
+        }
+        notify('Bem-vindo(a) de volta!', 'success');
+        return { ok: true };
+      }
+
+      /* ---- demonstração (localStorage) ---- */
       const user = db.users.find((u) => u.email.toLowerCase() === clean && u.password === password && u.active);
       if (!user) {
         const exists = db.users.some((u) => u.email.toLowerCase() === clean);
@@ -264,18 +508,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notify(`Bem-vindo(a), ${person?.name.split(' ')[0] || 'voluntário(a)'}!`, 'success');
       return { ok: true };
     },
-    [db.users, db.volunteers, notify],
+    [db.users, db.volunteers, loadProfile, notify],
   );
 
-  const logout = useCallback(() => setSession(null), []);
+  const logout = useCallback(async () => {
+    if (isCloud && supabase) {
+      await supabase.auth.signOut();
+      setDb(emptySeed());
+      setChurchId(null);
+      versionRef.current = 0;
+    }
+    setSession(null);
+    setPendingApproval(false);
+  }, []);
 
   const requestAccess = useCallback<AppContextValue['requestAccess']>(
-    (payload) => {
+    async (payload) => {
       const email = payload.email.trim().toLowerCase();
       if (!payload.name.trim() || !email || !payload.phone.trim()) {
         return { ok: false, error: 'Preencha nome, e-mail e WhatsApp.' };
       }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'E-mail inválido.' };
+
+      /* ---- produção: cria a conta no Supabase e registra o pedido ---- */
+      if (isCloud && supabase) {
+        if (!payload.password || payload.password.length < 6) {
+          return { ok: false, error: 'A senha precisa de pelo menos 6 caracteres.' };
+        }
+        const { data: church, error: churchError } = await supabase.rpc('church_by_slug', { p_slug: CHURCH_SLUG });
+        if (churchError || !church) {
+          return { ok: false, error: 'Igreja não encontrada. Fale com a liderança.' };
+        }
+        const { data: signUp, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password: payload.password,
+          options: { data: { name: payload.name, phone: payload.phone } },
+        });
+        if (signUpError) {
+          const msg = signUpError.message.toLowerCase();
+          return {
+            ok: false,
+            error: msg.includes('already registered')
+              ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha".'
+              : signUpError.message,
+          };
+        }
+        const { error: requestError } = await supabase.rpc('request_access', {
+          p_church: church,
+          p_name: payload.name,
+          p_email: email,
+          p_phone: payload.phone,
+          p_department: payload.departmentId ?? null,
+          p_message: payload.message ?? null,
+        });
+        if (requestError) return { ok: false, error: requestError.message };
+        // se o projeto já devolve sessão (confirmação de e-mail desligada),
+        // sai para a pessoa não ficar logada sem vínculo aprovado
+        if (signUp?.session) await supabase.auth.signOut();
+        return { ok: true };
+      }
+
       if (db.users.some((u) => u.email.toLowerCase() === email)) {
         return { ok: false, error: 'Já existe uma conta com este e-mail. Use "Esqueci minha senha".' };
       }
@@ -305,8 +597,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const requestPasswordReset = useCallback<AppContextValue['requestPasswordReset']>(
-    (email) => {
+    async (email) => {
       const clean = email.trim().toLowerCase();
+
+      if (isCloud && supabase) {
+        const { error } = await supabase.auth.resetPasswordForEmail(clean, {
+          redirectTo: `${window.location.origin}/login`,
+        });
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+
       const user = db.users.find((u) => u.email.toLowerCase() === clean);
       if (!user) return { ok: false, error: 'Não encontramos uma conta com este e-mail.' };
       if (db.passwordResets.some((r) => r.email.toLowerCase() === clean && r.status === 'pending')) {
@@ -336,7 +637,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const decideAccessRequest = useCallback<AppContextValue['decideAccessRequest']>(
-    (id, action, role = 'volunteer') => {
+    async (id, action, role = 'volunteer') => {
+      if (isCloud && supabase) {
+        const { error } =
+          action === 'approve'
+            ? await supabase.rpc('approve_access', { p_request: id, p_role: role })
+            : await supabase.rpc('reject_access', { p_request: id });
+        if (error) {
+          const msg = error.message.includes('ainda não criou a conta')
+            ? 'A pessoa ainda não criou a conta. Peça para ela se cadastrar no app e aprove depois.'
+            : error.message;
+          notify(msg, 'danger');
+          return;
+        }
+        notify(
+          action === 'approve' ? 'Acesso liberado — a pessoa já pode entrar' : 'Solicitação recusada',
+          action === 'approve' ? 'success' : 'default',
+        );
+        await refreshState();
+        return;
+      }
+
       let created = '';
       update((draft) => {
         const req = draft.accessRequests.find((r) => r.id === id);
@@ -392,7 +713,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         action === 'approve' ? 'success' : 'default',
       );
     },
-    [update, notify, session],
+    [update, notify, session, refreshState],
   );
 
   const resolvePasswordReset = useCallback<AppContextValue['resolvePasswordReset']>(
@@ -414,8 +735,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const changePassword = useCallback<AppContextValue['changePassword']>(
-    (current, next) => {
+    async (current, next) => {
       if (!session) return { ok: false, error: 'Sessão expirada.' };
+
+      if (isCloud && supabase) {
+        const { data: userData } = await supabase.auth.getUser();
+        const email = userData.user?.email;
+        if (!email) return { ok: false, error: 'Sessão expirada.' };
+        // confere a senha atual antes de trocar
+        const { error: checkError } = await supabase.auth.signInWithPassword({ email, password: current });
+        if (checkError) return { ok: false, error: 'Senha atual incorreta.' };
+        if (next.length < 6) return { ok: false, error: 'A nova senha precisa de pelo menos 6 caracteres.' };
+        const { error } = await supabase.auth.updateUser({ password: next });
+        if (error) return { ok: false, error: error.message };
+        notify('Senha alterada com sucesso', 'success');
+        return { ok: true };
+      }
+
       const user = db.users.find((u) => u.volunteerId === session.volunteerId);
       if (!user) return { ok: false, error: 'Conta não encontrada.' };
       if (user.password !== current) return { ok: false, error: 'Senha atual incorreta.' };
@@ -430,12 +766,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [session, db.users, update, notify],
   );
 
-  const resetDemo = useCallback(() => {
+  const resetDemo = useCallback(async () => {
+    if (isCloud) {
+      await refreshState();
+      notify('Dados atualizados a partir do banco', 'success');
+      return;
+    }
     localStorage.removeItem(DB_KEY);
     const seeded = buildSeed();
     setDb(seeded);
     notify('Dados de demonstração restaurados', 'success');
-  }, [notify]);
+  }, [isCloud, refreshState, notify]);
 
   const me = useMemo(
     () => (session ? db.volunteers.find((v) => v.id === session.volunteerId) || null : null),
@@ -985,8 +1326,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     session,
     me,
     role: session?.role ?? null,
+    cloudMode: isCloud,
+    churchId,
+    cloudReady,
+    cloudError,
+    pendingApproval,
     toasts,
     notify,
+    refreshState,
     login,
     loginWithPassword,
     logout,
