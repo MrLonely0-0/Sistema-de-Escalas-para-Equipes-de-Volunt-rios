@@ -1,5 +1,8 @@
 # MEPB · Voluntários — Gestão de escalas e cuidado com quem serve
 
+> 🚀 **Subindo do zero?** Use o passo a passo [docs/passo-a-passo-render-supabase.md](docs/passo-a-passo-render-supabase.md) e os SQL prontos em [db/para-colar/](db/para-colar/).
+
+
 > Mais que escalas, cuidado com pessoas.
 
 Redesign completo do **Sistema de Escalas para Equipes de Voluntários**, reconstruído do zero para a

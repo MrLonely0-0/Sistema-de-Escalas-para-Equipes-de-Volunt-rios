@@ -1,11 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { env } from './env';
 
 /**
  * Modo nuvem (Supabase). Se as variáveis não estiverem definidas o app roda
  * em modo demonstração (localStorage), exatamente como antes.
  */
-const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
-const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+const url = env('VITE_SUPABASE_URL');
+const anonKey = env('VITE_SUPABASE_ANON_KEY');
 
 export const isCloud = Boolean(url && anonKey);
 
@@ -19,10 +20,10 @@ export const supabase: SupabaseClient | null = isCloud
     })
   : null;
 
-export const CHURCH_SLUG = (import.meta.env.VITE_CHURCH_SLUG as string | undefined)?.trim() || 'mepb';
+export const CHURCH_SLUG = env('VITE_CHURCH_SLUG', 'mepb');
 
 /** Endereço do serviço de WhatsApp Web (QR Code). Vazio = integração desligada. */
-export const WHATSAPP_SERVICE_URL = (import.meta.env.VITE_WHATSAPP_SERVICE_URL as string | undefined)?.trim() || '';
+export const WHATSAPP_SERVICE_URL = env('VITE_WHATSAPP_SERVICE_URL');
 
 export const AVATAR_BUCKET = 'avatars';
 

@@ -26,3 +26,9 @@ cd "$(dirname "$0")"
 } > supabase-setup.sql
 
 echo "Gerado db/supabase-setup.sql ($(wc -l < supabase-setup.sql) linhas)"
+
+# pasta pronta para copiar e colar (ou enviar para o Drive)
+mkdir -p para-colar
+cp supabase-setup.sql para-colar/01-supabase-setup.sql
+cp primeiro-acesso.sql para-colar/02-primeiro-acesso.sql
+echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql)"

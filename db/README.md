@@ -1,5 +1,9 @@
 # Banco de dados — MEPB · Voluntários
 
+> 📋 Quer só copiar e colar? A pasta [`para-colar/`](para-colar/) tem os arquivos numerados
+> (`01-supabase-setup.sql`, `02-primeiro-acesso.sql`) e um `LEIA-ME.md`. Gerada por `bash db/build-supabase-setup.sh`.
+
+
 Dois arquivos e nada mais:
 
 | Arquivo | O que faz |

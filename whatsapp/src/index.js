@@ -15,6 +15,9 @@
  *   CHURCH_ID                   (opcional) uuid da igreja; vence o slug
  *   PORT                        padrão: 3000
  *   REMINDER_INTERVAL_MS        padrão: 60000
+ *   ALLOWED_ORIGINS             (opcional) domínios do app separados por vírgula.
+ *                               Vazio = aceita qualquer origem (o acesso continua
+ *                               exigindo token de ADM Master/ADM).
  */
 import express from 'express';
 import pino from 'pino';
@@ -176,6 +179,29 @@ setInterval(() => void runNow(false), INTERVAL);
 /* API                                                                 */
 /* ------------------------------------------------------------------ */
 const app = express();
+app.disable('x-powered-by');
+
+/* ------------------------------------------------------------------ */
+/* CORS — o app roda em outro domínio (Render Static Site)             */
+/* ------------------------------------------------------------------ */
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && (ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
 app.use(express.json({ limit: '256kb' }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');

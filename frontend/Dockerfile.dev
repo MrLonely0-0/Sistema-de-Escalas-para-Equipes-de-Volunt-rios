@@ -1,0 +1,11 @@
+# Ambiente de desenvolvimento (Vite com hot reload) — porta 5173
+#   docker build -f Dockerfile.dev -t mepb-front .
+#   docker run --rm -p 5173:5173 mepb-front
+# Para produção use o Dockerfile (nginx).
+FROM node:22-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
