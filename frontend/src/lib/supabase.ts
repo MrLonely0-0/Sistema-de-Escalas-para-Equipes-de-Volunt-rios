@@ -8,7 +8,36 @@ import { env } from './env';
 const url = env('VITE_SUPABASE_URL');
 const anonKey = env('VITE_SUPABASE_ANON_KEY');
 
-export const isCloud = Boolean(url && anonKey);
+/**
+ * A chave do navegador precisa ser **publishable** (`sb_publishable_...`) ou a
+ * legacy `anon` (`eyJ...` com role `anon`). A secret/service_role bypassa RLS e
+ * o Supabase recusa a chamada com "Forbidden use of secret API key in browser".
+ */
+export const keyLooksSecret = (key: string): boolean => {
+  if (!key) return false;
+  if (key.startsWith('sb_secret_')) return true;
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64)) as { role?: string };
+      return payload.role === 'service_role';
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+const secretInBrowser = keyLooksSecret(anonKey);
+
+export const isCloud = Boolean(url && anonKey) && !secretInBrowser;
+
+/** Mensagem para a tela de login quando a chave é a errada (secret no navegador). */
+export const configError = secretInBrowser
+  ? 'A chave configurada no site é a secret key (service_role) e o navegador não pode usá-la. ' +
+    'No Render, troque VITE_SUPABASE_ANON_KEY pela Publishable key (sb_publishable_...) e faça um novo deploy.'
+  : '';
 
 export const supabase: SupabaseClient | null = isCloud
   ? createClient(url as string, anonKey as string, {

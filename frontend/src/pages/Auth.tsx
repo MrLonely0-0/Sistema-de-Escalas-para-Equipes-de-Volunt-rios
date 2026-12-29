@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import '../styles/auth.css';
 import { Btn, Field } from '../components/ui';
+import { configError } from '../lib/supabase';
 import { useApp } from '../lib/store';
 import { useTheme } from '../lib/theme';
 import { formatPhone, openWhatsApp } from '../lib/whatsapp';
@@ -85,6 +86,10 @@ export const Auth: React.FC = () => {
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (configError) {
+      setError(configError);
+      return;
+    }
     if (!loginForm.email.trim() || !loginForm.password) {
       setError('Informe e-mail e senha.');
       return;
@@ -271,6 +276,13 @@ export const Auth: React.FC = () => {
               <button className={mode === 'signup' ? 'on' : ''} onClick={() => go('signup')} role="tab" aria-selected={mode === 'signup'}>
                 Criar conta
               </button>
+            </div>
+          )}
+
+          {configError && (
+            <div className="au-alert error" style={{ marginBottom: 12 }}>
+              <TriangleAlert size={15} />
+              <span>{configError}</span>
             </div>
           )}
 
