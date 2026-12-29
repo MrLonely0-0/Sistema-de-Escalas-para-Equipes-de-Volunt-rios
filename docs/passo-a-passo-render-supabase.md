@@ -100,9 +100,22 @@ Tempo estimado: **25 a 35 minutos**. Custo nesse cenário: **R$ 0**.
 ### 1.7 Copiar as duas chaves do app
 
 1. Menu esquerdo → **Project Settings** (engrenagem) → **API** (ou **API Keys**).
+   Atalho: o botão **Connect** no topo do projeto → aba **Server** → **Project URL** e
+   **Publishable key**.
 2. Copie e guarde:
    - **Project URL** → algo como `https://abcdefgh.supabase.co`
-   - **anon public** (ou **Publishable key**) → começa com `eyJ...` ou `sb_publishable_...`
+   - **Publishable key** (`sb_publishable_...`) **ou** a legacy **anon public** (`eyJ...`)
+
+> ⚠️ **Os nomes do painel não são os nomes que o app usa.** O Supabase chama de
+> `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SECRET_KEY`; nosso app lê
+> `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`. Use sempre os nomes do app:
+
+| Supabase (modal Connect) | Vai no Render como | Onde |
+| :--- | :--- | :--- |
+| **Project URL** (`https://xxx.supabase.co`) | `VITE_SUPABASE_URL` | Static Site (público) |
+| **Publishable key** (`sb_publishable_...`) ou **anon public** (`eyJ...`) | `VITE_SUPABASE_ANON_KEY` | Static Site (público) |
+| **Secret key** (`sb_secret_...`) ou **service_role** | `SUPABASE_SERVICE_ROLE_KEY` | **só** no Web Service do WhatsApp |
+| **JWKS URL** | — | não é usada |
 
 > ⚠️ A chave **`service_role`** (em **Secret keys**) **nunca** vai no site. Ela só será
 > usada no serviço de WhatsApp (parte 3) e deve ficar em segredo.
