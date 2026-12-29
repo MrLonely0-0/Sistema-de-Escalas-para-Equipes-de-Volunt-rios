@@ -282,10 +282,19 @@ mantém a sessão do WhatsApp Web e envia os lembretes. Ele precisa de um **Web 
 | `SUPABASE_SERVICE_ROLE_KEY` | **service_role** / **Secret key** (Project Settings → API Keys) |
 | `SUPABASE_ANON_KEY` | a **anon public** |
 | `CHURCH_SLUG` | `mepb` |
+| `APP_URL` | a URL do site (`https://mepb-voluntarios.onrender.com`) — é a base dos links de confirmar/troca |
 | `REMINDER_INTERVAL_MS` | `60000` |
+| `QUEUE_INTERVAL_MS` | `30000` |
 | `LOG_LEVEL` | `info` |
 
 `PORT` é injetado pelo Render automaticamente. **Não** coloque a `service_role` no site.
+
+### 3.2.1 Rodar o SQL da fila (quem já tinha o banco antes)
+
+Se você criou o banco **antes** desta versão, rode no SQL Editor:
+`db/para-colar/04-whatsapp-fila.sql` (cria `notification_queue` e as funções
+`claim_notifications`, `wa_token_info`, `wa_token_confirm`, `wa_token_swap`).
+Quem roda o `01-supabase-setup.sql` agora já tem tudo.
 
 ### 3.3 Conferir se subiu
 

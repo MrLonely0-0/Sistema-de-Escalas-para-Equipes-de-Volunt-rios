@@ -11,7 +11,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "check": "node --check src/index.js && node --check src/auth-state.js && node --check src/reminders.js"
+    "check": "node --check src/index.js && node --check src/auth-state.js && node --check src/reminders.js && node --check src/queue.js && node --check src/templates.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

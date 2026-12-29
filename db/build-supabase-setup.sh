@@ -31,4 +31,22 @@ echo "Gerado db/supabase-setup.sql ($(wc -l < supabase-setup.sql) linhas)"
 mkdir -p para-colar
 cp supabase-setup.sql para-colar/01-supabase-setup.sql
 cp primeiro-acesso.sql para-colar/02-primeiro-acesso.sql
-echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql)"
+
+# módulo do WhatsApp (fila + links com token) extraído do schema, sem duplicar
+awk '/>>> WHATSAPP-QUEUE-START/{flag=1; next} /<<< WHATSAPP-QUEUE-END/{flag=0} flag' schema.sql > /tmp/wa-section.sql
+{
+  echo "-- ============================================================================"
+  echo "-- MEPB · Voluntários — FILA DE WHATSAPP + LINKS COM TOKEN"
+  echo "-- ----------------------------------------------------------------------------"
+  echo "-- Só precisa deste arquivo quem JÁ rodou o 01-supabase-setup.sql antes de"
+  echo "-- 29/12/2025 (quem roda o 01 agora já tem tudo). É idempotente: pode rodar"
+  echo "-- quantas vezes quiser. Cole no SQL Editor do Supabase e clique em Run."
+  echo "--"
+  echo "-- Cria: notification_queue, claim_notifications(), wa_token_info(),"
+  echo "--       wa_token_confirm() e wa_token_swap()."
+  echo "-- GERADO por db/build-supabase-setup.sh (recorte do schema.sql)."
+  echo "-- ============================================================================"
+  echo
+  cat /tmp/wa-section.sql
+} > para-colar/04-whatsapp-fila.sql
+echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql, 04-whatsapp-fila.sql)"

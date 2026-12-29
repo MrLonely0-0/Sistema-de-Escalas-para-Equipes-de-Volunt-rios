@@ -176,3 +176,70 @@ O risco de banir o número que a igreja usa para falar com todo mundo não compe
 - [ ] `whatsapp_mode = 'cloud'` em `churches` (ou em Configurações → WhatsApp)
 - [ ] teste com 2 voluntários antes de avisar a igreja toda
 - [ ] conferir o consumo em **WhatsApp Manager → Insights de cobrança**
+
+---
+
+## 9. Fila de envio, links com token e anti-bloqueio
+
+A partir desta versão o serviço **não envia mais no momento em que detecta o lembrete**:
+ele **enfileira** e um consumidor envia com cuidado. Isso resolve três problemas de uma vez:
+duplicidade (reinício do serviço), excesso de mensagens em sequência (bloqueio) e
+mensagens perdidas quando o WhatsApp cai no meio do processo.
+
+### 9.1 Fluxo
+
+1. **Agendador** (a cada `REMINDER_INTERVAL_MS`, padrão 60 s) lê `church_state` e grava em
+   `notification_queue`: escala publicada, lembrete D-1, lembrete no dia e cancelamento.
+   Cada linha tem um `dedupe_key` único (`reminder:d1:<evento>:<voluntário>`), então o
+   mesmo aviso nunca entra duas vezes.
+2. **Consumidor** (a cada `QUEUE_INTERVAL_MS`, padrão 30 s) chama
+   `claim_notifications()` — que faz `FOR UPDATE SKIP LOCKED` — e recebe até 5 mensagens
+   marcadas como `processing`. Nenhum outro worker pega as mesmas.
+3. Antes de enviar, valida o número com `onWhatsApp` (tenta com e sem o 9º dígito) e
+   normaliza para `55DDDNÚMERO`.
+4. Envia, espera 4–9 s aleatórios antes da próxima, e atualiza: `sent` (+ `sent_at`) ou
+   `failed` com `error_message`. Falha volta para a fila em 5 min até `MAX_ATTEMPTS` (3).
+5. O status da sessão também vai para `whatsapp_session (id='status')`, então o app mostra
+   "conectado / aguardando QR" mesmo com o worker dormindo.
+
+### 9.2 Links dentro da mensagem
+
+Cada mensagem carrega um `action_token` (32 caracteres) e dois links:
+
+```
+https://SEU-APP/escala/confirmar/<token>          → marca a vaga como confirmada
+https://SEU-APP/escala/indisponibilidade/<token>  → cria pedido de troca + avisa a liderança
+```
+
+A página é **pública** (sem login) e chama as funções `wa_token_*`, que são
+`SECURITY DEFINER` e devolvem apenas os dados daquela vaga. O token é pessoal: outra pessoa
+com o link age só sobre aquela escala.
+
+### 9.3 Tabela
+
+| Coluna | Para que serve |
+| :--- | :--- |
+| `kind` | `scale` (escala publicada), `reminder` (D-1/no dia), `cancel`, `test`, `manual` |
+| `recipient_phone` | `55DDDNÚMERO` — o worker normaliza de novo antes de enviar |
+| `message_body` | texto final já formatado (fica o histórico do que foi enviado) |
+| `action_token` | token dos links de confirmar/troca (único) |
+| `scheduled_at` | quando pode sair (o consumidor nunca pega o futuro) |
+| `status` | `pending` → `processing` → `sent` / `failed` (ou `cancelled`) |
+| `attempts` | tentativas feitas — trava em `MAX_ATTEMPTS` |
+| `dedupe_key` | índice único que impede aviso repetido |
+
+### 9.4 Ajustes de ritmo
+
+| Variável | Padrão | Efeito |
+| :--- | :--- | :--- |
+| `QUEUE_INTERVAL_MS` | `30000` | de quanto em quanto tempo tenta enviar |
+| `SEND_JITTER_MIN_MS` / `MAX_MS` | `4000` / `9000` | atraso aleatório entre envios |
+| `MAX_ATTEMPTS` | `3` | tentativas antes de desistir |
+| `RETRY_DELAY_MS` | `300000` | volta para a fila depois de falhar |
+| `APP_URL` | — | base dos links com token (sem ela, a mensagem sai sem link) |
+
+### 9.5 Cuide do número
+
+A integração é por **WhatsApp Web (Baileys)**, não oficial. Para reduzir risco de bloqueio:
+use um **número secundário**, com chip ativo há mais de 30 dias, mantenha conversas humanas
+no mesmo aparelho, não dispare para listas grandes de uma vez e deixe o jitter como está.

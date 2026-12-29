@@ -105,3 +105,49 @@ curl -H "Authorization: Bearer $TOKEN" https://mepb-whatsapp.onrender.com/status
 | “WhatsApp não está conectado” | celular offline ou sessão encerrada no aparelho | abra Configurações → Integrações e leia o novo QR |
 | Mensagens não saem | serviço dormindo, número sem WhatsApp, ou lembrete desligado | confira `/health`, o toggle de lembretes e o horário configurado |
 | Desconectou sozinho | alguém usou “Desconectar” ou a Meta invalidou a sessão | pareie de novo |
+
+---
+
+## Fila, links com token e endpoints (v2)
+
+```
+app (React)  ──►  notification_queue (Supabase)  ──►  worker (este serviço)  ──►  WhatsApp
+     ▲                    ▲                                  │
+     └──── /status ◄──────┴── whatsapp_session (sessão) ◄────┘
+```
+
+* **O app nunca envia nada direto**: ele grava em `notification_queue` (ou o agendador
+  do worker faz isso lendo `church_state`). O worker reivindica com
+  `claim_notifications()` — `FOR UPDATE SKIP LOCKED`, então reinício/duas instâncias
+  nunca duplicam envio.
+* **Cada mensagem tem um `action_token`** e leva dois links: confirmar presença e
+  pedir troca (`APP_URL/escala/confirmar/<token>` e `/escala/indisponibilidade/<token>`).
+  As funções `wa_token_info`, `wa_token_confirm` e `wa_token_swap` são `SECURITY DEFINER`
+  e só agem sobre a vaga daquele token.
+* **Anti-bloqueio**: 4–9 s de atraso aleatório entre envios, `onWhatsApp` antes de
+  mandar (trata o 9º dígito), no máximo 3 tentativas e volta para a fila em 5 min.
+
+### Rotas
+
+| Método | Rota | Quem pode | O que faz |
+| :--- | :--- | :--- | :--- |
+| GET | `/health` | público | ping para o Render/uptime monitor |
+| GET | `/status` | ADM Master/ADM | status, QR (base64), número e contadores da fila |
+| POST | `/connect` | ADM Master/ADM | inicia/reinicia a sessão e gera novo QR |
+| POST | `/logout` | ADM Master/ADM | desconecta e apaga a sessão salva |
+| POST | `/test` \| `/send-test` | ADM Master/ADM | envia mensagem de teste `{ phone, text? }` |
+| GET | `/queue` | ADM Master/ADM | contadores: pending/processing/sent/failed |
+| POST | `/run` | ADM Master/ADM | roda o ciclo agora (agenda + tenta enviar) |
+
+Autenticação: `Authorization: Bearer <jwt do Supabase>` **ou** `x-api-key: <WORKER_API_KEY>`
+(quando a variável está definida, para cron/CI).
+
+### Variáveis novas
+
+`APP_URL`, `QUEUE_INTERVAL_MS`, `MAX_ATTEMPTS`, `RETRY_DELAY_MS`,
+`SEND_JITTER_MIN_MS`, `SEND_JITTER_MAX_MS`, `WORKER_API_KEY` — todas em `.env.example`.
+
+### Banco
+
+Rode `db/para-colar/04-whatsapp-fila.sql` no SQL Editor (quem instala do zero já tem
+tudo no `01-supabase-setup.sql`).

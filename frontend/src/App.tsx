@@ -6,6 +6,7 @@ import { AppShell } from './components/layout/AppShell';
 import { Auth } from './pages/Auth';
 
 const PublicForm = React.lazy(() => import('./pages/PublicForm').then((m) => ({ default: m.PublicForm })));
+const ScaleToken = React.lazy(() => import('./pages/ScaleToken').then((m) => ({ default: m.ScaleToken })));
 const Dashboard = React.lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Schedules = React.lazy(() => import('./pages/Schedules').then((m) => ({ default: m.Schedules })));
 const Events = React.lazy(() => import('./pages/Events').then((m) => ({ default: m.Events })));
@@ -74,6 +75,8 @@ export default function App() {
           <Route path="/" element={<Auth />} />
           <Route path="/login" element={<Auth />} />
           <Route path="/cadastro" element={<PublicForm />} />
+          {/* links enviados no WhatsApp: /escala/confirmar/<token> e /escala/indisponibilidade/<token> */}
+          <Route path="/escala/:acao/:token" element={<ScaleToken />} />
           <Route
             path="/app"
             element={

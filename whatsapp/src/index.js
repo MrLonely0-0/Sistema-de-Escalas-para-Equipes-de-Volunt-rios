@@ -14,7 +14,12 @@
  *   CHURCH_SLUG                 padrão: mepb
  *   CHURCH_ID                   (opcional) uuid da igreja; vence o slug
  *   PORT                        padrão: 3000
- *   REMINDER_INTERVAL_MS        padrão: 60000
+ *   REMINDER_INTERVAL_MS        padrão: 60000 (agendador: enfileira as mensagens)
+ *   QUEUE_INTERVAL_MS           padrão: 30000 (consumidor da fila)
+ *   MAX_ATTEMPTS                padrão: 3 tentativas por mensagem
+ *   SEND_JITTER_MIN_MS/MAX_MS   padrão: 4000/9000 (atraso aleatório entre envios)
+ *   APP_URL                     URL pública do app (links de confirmar/troca)
+ *   WORKER_API_KEY              (opcional) libera x-api-key para chamadas máquina
  *   ALLOWED_ORIGINS             (opcional) domínios do app separados por vírgula.
  *                               Vazio = aceita qualquer origem (o acesso continua
  *                               exigindo token de ADM Master/ADM).
@@ -26,12 +31,18 @@ import { createClient } from '@supabase/supabase-js';
 import { DisconnectReason, fetchLatestBaileysVersion, makeWASocket } from '@whiskeysockets/baileys';
 
 import { useSupabaseAuthState, readMeta, writeMeta } from './auth-state.js';
-import { runReminders, sendText } from './reminders.js';
+import { scheduleFromState, sendText } from './reminders.js';
+import { drainQueue, queueStats } from './queue.js';
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 const PORT = Number(process.env.PORT || 3000);
 const CHURCH_SLUG = process.env.CHURCH_SLUG || 'mepb';
 const INTERVAL = Number(process.env.REMINDER_INTERVAL_MS || 60000);
+const QUEUE_INTERVAL = Number(process.env.QUEUE_INTERVAL_MS || 30000);
+/** URL pública do app — usada nos links com token (confirmar / indisponibilidade) */
+const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '');
+/** chave opcional para chamadas máquina-a-máquina (CI, cron, suporte) */
+const WORKER_API_KEY = process.env.WORKER_API_KEY || '';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -64,6 +75,31 @@ let sock = null;
 let churchId = process.env.CHURCH_ID || null;
 let meta = { sent: {}, events: {} };
 let reconnecting = false;
+
+/**
+ * Guarda o status no banco (whatsapp_session id='status') para o app conseguir
+ * mostrar "conectado/aguardando QR" mesmo quando o worker está dormindo.
+ */
+const persistStatus = async () => {
+  try {
+    const church = await resolveChurch();
+    await sb.from('whatsapp_session').upsert({
+      id: 'status',
+      church_id: church,
+      data: {
+        status: state.status,
+        phone: state.phone,
+        name: state.name,
+        hasQr: Boolean(state.qrDataUrl),
+        lastError: state.lastError,
+        updatedAt: new Date().toISOString(),
+      },
+      updated_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    logger.debug({ err }, 'não foi possível salvar o status');
+  }
+};
 
 const resolveChurch = async () => {
   if (churchId) return churchId;
@@ -107,6 +143,7 @@ const startSocket = async () => {
           color: { dark: '#042120', light: '#ffffff' },
         });
         state.status = 'qr';
+        void persistStatus();
       } catch (err) {
         logger.warn({ err }, 'não foi possível gerar a imagem do QR');
       }
@@ -119,6 +156,7 @@ const startSocket = async () => {
       state.phone = id.split(':')[0] || null;
       state.name = sock?.user?.name ?? null;
       logger.info({ phone: state.phone }, 'WhatsApp conectado');
+      void persistStatus();
     }
 
     if (connection === 'close') {
@@ -128,6 +166,7 @@ const startSocket = async () => {
       state.qrDataUrl = null;
       state.lastError = lastDisconnect?.error?.message ?? null;
       logger.warn({ code, loggedOut }, 'conexão encerrada');
+      void persistStatus();
 
       if (loggedOut) {
         await clear().catch(() => {});
@@ -153,27 +192,60 @@ const startSocket = async () => {
 /* agendador                                                           */
 /* ------------------------------------------------------------------ */
 const runNow = async (force = false) => {
-  if (!sock || state.status !== 'connected') {
-    return { sent: 0, skipped: 0, reason: 'WhatsApp não está conectado' };
-  }
   try {
     const church = await resolveChurch();
     meta = { ...(await readMeta(sb)), ...meta };
     meta.sent = { ...(await readMeta(sb)).sent, ...(meta.sent ?? {}) };
-    const result = await runReminders({ sb, sock, churchId: church, meta, logger, force });
+
+    // 1) tudo que deveria sair vira linha na fila (idempotente por dedupe_key)
+    const scheduled = await scheduleFromState({ sb, churchId: church, meta, logger, appUrl: APP_URL, force });
     await writeMeta(sb, church, meta);
+
+    // 2) a fila só anda se o WhatsApp estiver conectado
+    let drained = { sent: 0, failed: 0, retried: 0, reason: 'WhatsApp não está conectado' };
+    if (sock && state.status === 'connected') {
+      drained = await drainQueue({ sb, sock, logger, limit: 5 });
+    }
+
+    const result = {
+      queued: scheduled.queued ?? 0,
+      skipped: scheduled.skipped ?? 0,
+      sent: drained.sent ?? 0,
+      failed: drained.failed ?? 0,
+      retried: drained.retried ?? 0,
+      reason: scheduled.reason ?? drained.reason,
+      problems: drained.problems,
+    };
     state.lastRun = new Date().toISOString();
     state.lastRunResult = result;
-    if (result.sent) logger.info({ result }, 'lembretes enviados');
+    if (result.queued || result.sent) logger.info({ result }, 'ciclo de WhatsApp');
     return result;
   } catch (err) {
     state.lastError = String(err?.message ?? err);
-    logger.error({ err }, 'falha ao rodar lembretes');
-    return { sent: 0, skipped: 0, error: state.lastError };
+    logger.error({ err }, 'falha ao rodar o ciclo de WhatsApp');
+    return { sent: 0, queued: 0, skipped: 0, error: state.lastError };
   }
 };
 
+// agendador (enfileira D-1, no dia, cancelamentos e escala publicada)
 setInterval(() => void runNow(false), INTERVAL);
+
+// consumidor da fila — roda com mais frequência e independente do horário
+setInterval(async () => {
+  if (!sock || state.status !== 'connected') return;
+  try {
+    const church = await resolveChurch();
+    const result = await drainQueue({ sb, sock, logger, limit: 5 });
+    if (result.sent || result.failed) {
+      state.lastRun = new Date().toISOString();
+      state.lastRunResult = result;
+      void persistStatus();
+    }
+    void church;
+  } catch (err) {
+    logger.warn({ err }, 'falha ao drenar a fila');
+  }
+}, QUEUE_INTERVAL);
 
 /* ------------------------------------------------------------------ */
 /* API                                                                 */
@@ -195,7 +267,7 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Api-Key');
     res.setHeader('Access-Control-Max-Age', '86400');
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -203,16 +275,16 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '256kb' }));
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
-  next();
-});
 
 const requireAdmin = async (req, res, next) => {
   try {
+    // integrações máquina-a-máquina (CI, cron, suporte) usam a chave do worker
+    const apiKey = req.headers['x-api-key'] ?? '';
+    if (WORKER_API_KEY && apiKey && apiKey === WORKER_API_KEY) {
+      req.user = { machine: true };
+      return next();
+    }
+
     const header = req.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return res.status(401).json({ error: 'token ausente' });
@@ -259,9 +331,13 @@ app.get('/status', requireAdmin, async (_req, res) => {
   } catch {
     /* sem estado ainda */
   }
+  const church = await resolveChurch().catch(() => null);
+  const queue = church ? await queueStats({ sb, churchId: church }) : null;
+
   res.json({
     status: state.status,
     connected: state.status === 'connected',
+    queue,
     qr: state.qrDataUrl,
     phone: state.phone,
     name: state.name,
@@ -287,7 +363,34 @@ app.post('/logout', requireAdmin, async (_req, res) => {
   }
 });
 
-app.post('/test', requireAdmin, async (req, res) => {
+app.post('/connect', requireAdmin, async (_req, res) => {
+  try {
+    if (state.status === 'connected') {
+      return res.json({ ok: true, status: state.status, alreadyConnected: true });
+    }
+    state.status = 'starting';
+    state.qrDataUrl = null;
+    state.lastError = null;
+    await startSocket();
+    void persistStatus();
+    res.json({ ok: true, status: state.status });
+  } catch (err) {
+    state.status = 'error';
+    state.lastError = String(err?.message ?? err);
+    res.status(500).json({ error: state.lastError });
+  }
+});
+
+app.get('/queue', requireAdmin, async (_req, res) => {
+  try {
+    const church = await resolveChurch();
+    res.json(await queueStats({ sb, churchId: church }));
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+const sendTestHandler = async (req, res) => {
   const phone = String(req.body?.phone ?? '');
   if (!phone) return res.status(400).json({ error: 'informe o telefone' });
   if (state.status !== 'connected') return res.status(409).json({ error: 'WhatsApp não está conectado' });
@@ -297,7 +400,10 @@ app.post('/test', requireAdmin, async (req, res) => {
     'Teste do app MEPB ✅\n\nSe você recebeu esta mensagem, o WhatsApp da igreja está conectado e os lembretes vão sair por aqui.';
   const result = await sendText({ sb, sock, churchId: church, phone, text, logger });
   res.status(result.ok ? 200 : 502).json(result);
-});
+};
+
+app.post('/test', requireAdmin, sendTestHandler);
+app.post('/send-test', requireAdmin, sendTestHandler);
 
 app.post('/run', requireAdmin, async (_req, res) => {
   const result = await runNow(true);

@@ -120,6 +120,59 @@ def main() -> int:
             f"select request_access({CHURCH}, 'Teste', 'teste@exemplo.com', '81999990000', null, 'quero servir')::text")
         run(cur, "sync_access_requests (com pedido)", f"select sync_access_requests({CHURCH})::text", show=True)
 
+        # ---- fila de WhatsApp + links com token -------------------------------
+        run(cur, "whatsapp: preparar vaga",
+            f"""with v as (
+                  insert into volunteers (church_id, name, phone, status, joined_at)
+                  values ({CHURCH}, 'Teste Fila', '81999998888', 'active', now())
+                  returning id
+                )
+                update event_slots s
+                   set volunteer_id = (select id from v)
+                 where s.id = (select id from event_slots
+                                where church_id = {CHURCH} and volunteer_id is null
+                                order by id limit 1)""")
+
+        queue_row = run(cur, "whatsapp: enfileirar lembrete",
+            f"""insert into notification_queue
+                  (church_id, volunteer_id, event_id, slot_id, kind, recipient_name,
+                   recipient_phone, message_body, dedupe_key)
+                select {CHURCH}, s.volunteer_id, s.event_id, s.id, 'reminder', 'Teste Fila',
+                       '81999998888', 'mensagem de teste', 'reminder:d1:teste'
+                  from event_slots s
+                 where s.church_id = {CHURCH} and s.volunteer_id is not null
+                 order by s.id limit 1
+                returning id, action_token""", show=True)
+
+        run(cur, "whatsapp: dedupe impede duplicata",
+            f"""insert into notification_queue
+                  (church_id, recipient_phone, message_body, dedupe_key)
+                values ({CHURCH}, '81999998888', 'duplicada', 'reminder:d1:teste')""",
+            expect_error=True)
+
+        run(cur, "whatsapp: claim_notifications (1ª)", "select id, status, attempts from claim_notifications(5)", show=True)
+        run(cur, "whatsapp: claim vazio na 2ª", "select count(*) from claim_notifications(5) where status = 'processing'")
+        run(cur, "whatsapp: marcar como enviada",
+            "update notification_queue set status = 'sent', sent_at = now() where status = 'processing'")
+
+        if queue_row:
+            token = queue_row[0][1]
+            run(cur, "whatsapp: wa_token_info", f"select wa_token_info('{token}')->>'volunteerName'", show=True)
+            run(cur, "whatsapp: wa_token_confirm", f"select wa_token_confirm('{token}')->>'action'", show=True)
+            run(cur, "whatsapp: slot ficou confirmed",
+                f"""select count(*) from event_slots s
+                      join notification_queue q on q.slot_id = s.id
+                     where q.action_token = '{token}' and s.status = 'confirmed'""", show=True)
+            run(cur, "whatsapp: wa_token_swap", f"select wa_token_swap('{token}', 'teste')->>'action'", show=True)
+            run(cur, "whatsapp: swap criada",
+                f"""select count(*) from swaps sw
+                      join notification_queue q on q.slot_id = sw.slot_id
+                     where q.action_token = '{token}' and sw.status = 'open'""", show=True)
+            run(cur, "whatsapp: token inexistente",
+                "select wa_token_info('nao-existe')->>'ok'", show=True)
+        else:
+            print("[FALHA] whatsapp: não foi possível criar a mensagem de teste")
+
     print("\nRESULTADO:", "tudo ok" if fails == 0 else f"{fails} falha(s)")
     return 0 if fails == 0 else 1
 

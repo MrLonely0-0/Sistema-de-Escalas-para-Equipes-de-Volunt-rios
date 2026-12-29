@@ -138,3 +138,9 @@ Sobe um Postgres local com os stubs do Supabase, roda o setup **duas vezes**
 a conta (usa `pgcrypto`, já instalado no Supabase). Troque o e-mail e a senha no topo
 do bloco e rode no **SQL Editor**. É o caminho mais rápido quando o app responde
 *"E-mail ou senha incorretos"*.
+
+## Fila de WhatsApp (módulo novo)
+
+`db/para-colar/04-whatsapp-fila.sql` — para bancos criados antes desta versão. Cria
+`notification_queue`, `claim_notifications()`, `wa_token_info()`, `wa_token_confirm()` e
+`wa_token_swap()`. Quem roda o `01-supabase-setup.sql` agora já tem tudo incluído.

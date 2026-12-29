@@ -34,6 +34,7 @@ import { downloadFile, relativeTime, toCSV } from '../lib/utils';
 import { formatPhone, isValidPhone, messageApproval, openWhatsApp } from '../lib/whatsapp';
 import { PhotoPicker } from '../components/PhotoPicker';
 import {
+  connectWhatsApp,
   disconnectWhatsApp,
   fetchWhatsAppStatus,
   runWhatsAppNow,
@@ -472,6 +473,23 @@ export const Settings: React.FC = () => {
                     >
                       Atualizar
                     </Btn>
+                    {wa?.status !== 'connected' && (
+                      <Btn
+                        size="xs"
+                        variant="primary"
+                        icon={<Smartphone size={13} />}
+                        disabled={waBusy}
+                        onClick={() =>
+                          withBusy(async () => {
+                            await connectWhatsApp();
+                            notify('Gerando o QR Code…', 'success');
+                            setWa(await fetchWhatsAppStatus());
+                          })
+                        }
+                      >
+                        {wa?.status === 'qr' ? 'Gerar novo QR' : 'Conectar WhatsApp'}
+                      </Btn>
+                    )}
                     {wa?.status === 'connected' && (
                       <Btn
                         size="xs"
@@ -555,6 +573,18 @@ export const Settings: React.FC = () => {
                         Enviar teste para mim
                       </Btn>
                     </div>
+                  </div>
+                )}
+
+                {wa?.queue && (
+                  <div className="row gap-8 wrap" style={{ fontSize: 12, fontWeight: 600 }}>
+                    <span className="chip sm">Na fila: {wa.queue.pending + wa.queue.processing}</span>
+                    <span className="chip sm mint">Enviadas (7 dias): {wa.queue.sent}</span>
+                    {wa.queue.failed > 0 && (
+                      <span className="chip sm" style={{ background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)' }}>
+                        Falharam: {wa.queue.failed}
+                      </span>
+                    )}
                   </div>
                 )}
 
