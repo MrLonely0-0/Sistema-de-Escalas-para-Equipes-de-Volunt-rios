@@ -1,140 +1,168 @@
-# Banco de dados e hospedagem — recomendações
+# Banco de dados e hospedagem — o que é, onde subir e quanto custa
 
-> Resumo em uma linha: **frontend estático na Vercel** (ou GitHub Pages, que já está configurado) +
-> **Postgres, Auth e Storage no Supabase** (free tier). Se um dia precisar de envio automático de WhatsApp
-> ou relatórios pesados, sobe uma **API fina no Render/Fly** apontando para o mesmo banco.
-
----
-
-## 1. O que subir e onde (recomendação)
-
-| Peça | Onde | Free tier | Por quê |
-| --- | --- | --- | --- |
-| Site (React/Vite) | **Vercel** | sim, generoso | build automático do GitHub, preview por PR, HTTPS, domínio próprio |
-| Site (alternativa) | **GitHub Pages** | sim | já existe workflow em `.github/workflows/deploy.yml` |
-| Banco + login + arquivos | **Supabase** | 500 MB de banco, Auth e Storage inclusos | Postgres real, painel SQL, RLS, API REST/Realtime pronta |
-| API (opcional, depois) | **Render** (free) ou **Fly.io** | sim (dorme / limite baixo) | envio de WhatsApp Cloud API, cron de lembretes, exportações |
-| Arquivos/fotos | **Supabase Storage** | incluído | políticas por igreja, URLs assinadas |
-| E-mail transacional | **Resend** ou **Brevo** | sim (limite diário) | convites e redefinição de senha fora do Supabase |
-| Monitoramento | **Sentry** (free) | sim | erros do front e da API |
-
-**Por que Supabase e não “só um banco”:** o app precisa de login, perfis, RLS e upload de foto. Se você pegar
-só um Postgres (Neon, Turso, Aiven) sobra a você construir autenticação, recuperação de senha e storage.
-O Supabase entrega tudo no mesmo projeto e continua sendo Postgres — dá para sair depois com um `pg_dump`.
-
-Alternativas honestas:
-
-- **PocketBase** (Fly.io / Render): um binário com banco + login + uploads. Ótimo e gratuito, porém SQLite e
-  sem o ecossistema do Postgres. Bom se quiser algo 100% autocontido.
-- **Neon** (Postgres serverless): melhor free tier de Postgres puro; use com **Clerk/Auth.js** para login.
-- **Turso** (SQLite na borda): excelente leitura, ruim para relatórios relacionais. Não recomendo aqui.
-- **Firebase**: resolve login e banco, mas você perde o SQL relacional que este modelo usa.
+> **Resposta curta:** o **modelo do banco já está pronto** (`db/schema.sql` + `db/seed.sql`), com Postgres,
+> RLS por igreja, 4 níveis de acesso e 30 tabelas. O que falta é **apontar o app para ele** — hoje os dados
+> vivem no navegador (local-first). O caminho recomendado é **Supabase (São Paulo) + Vercel**, ambos no plano
+> gratuito, e o envio de WhatsApp pode começar **sem custo** no modo link.
 
 ---
 
-## 2. Passo a passo — Supabase (10 minutos)
+## 1. Onde estamos
 
-1. Crie o projeto em <https://supabase.com> (região **São Paulo** para menor latência no Recife).
-2. Abra **SQL Editor → New query**, cole o conteúdo de [`db/schema.sql`](../db/schema.sql) e clique **Run**.
-   O script é idempotente (`if not exists`), pode rodar de novo.
-3. **Authentication → Providers → Email**: ligue “Email provider”.
-   - Use **“Confirm email” desligado** no começo (a liderança aprova o acesso de qualquer forma).
-   - Em **URL Configuration**, coloque o domínio do site (`https://mepb.vercel.app`) e
-     `http://localhost:5173` para desenvolvimento.
-4. **Project Settings → API**: copie `Project URL` e `anon public key` para `frontend/.env.local`
-   (veja `frontend/.env.example`).
-5. **Storage**: crie um bucket `avatars` (público para leitura). Política sugerida: upload apenas para
-   usuários autenticados da igreja.
-6. Rode o primeiro acesso:
+| Camada | Hoje | Arquivo |
+| --- | --- | --- |
+| Modelo de dados | ✅ pronto, 31 tabelas + índices + views + RPC | `db/schema.sql` |
+| Dados iniciais da MEPB | ✅ pronto e idempotente | `db/seed.sql` |
+| RLS / permissões no banco | ✅ pronto (`master`, `admin`, `leader`, `volunteer`) | `db/schema.sql` |
+| Persistência usada pelo app | ⚠️ `localStorage` (`mepb.db.v5`) | `frontend/src/lib/store.tsx` |
+| Login | ⚠️ demo (4 contas, senha `mepb2027`) | `frontend/src/pages/Auth.tsx` |
+| WhatsApp | ✅ modo **link** (gratuito) · ⏳ modo Cloud pronto para deploy | `frontend/src/lib/whatsapp.ts`, `supabase/functions/*` |
 
-```sql
--- 1) a igreja
-insert into churches (name, city, slug, whatsapp_number, whatsapp_signature)
-values ('Igreja MEPB', 'Recife · PE', 'mepb', '5581999999999', 'Equipe MEPB · Voluntários')
-returning id;
+Ou seja: **o banco está desenhado e populado, mas o app ainda não conversa com ele.** A seção 5 explica a
+migração em etapas, sem parar o uso do app.
 
--- 2) crie o usuário admin em Authentication → Users → Add user (e-mail + senha)
--- 3) vincule o usuário à igreja como administrador
-insert into memberships (church_id, user_id, role)
-values ('<id-da-igreja>', '<id-do-usuario-auth>', 'admin');
+---
+
+## 2. Onde subir — comparação honesta
+
+| Serviço | Plano gratuito (2026) | Bom | Ruim | Veredito |
+| --- | --- | --- | --- | --- |
+| **Supabase** | 500 MB de banco, 2 projetos, 5 GB de egress, Auth, Storage 1 GB, 50 mil usuários/mês; projeto **pausa após 7 dias sem uso**; **sem backup automático** | Postgres real + login + storage + Edge Functions no mesmo lugar; região **São Paulo** (`sa-east-1`); RLS que o schema já usa | pausa por inatividade; backup é por sua conta | **Recomendado** |
+| **Neon** | Postgres serverless, 1 projeto, ~0,5 GB, scale-to-zero | melhor Postgres puro gratuito, branch por PR | não tem login/storage: precisa Clerk/Auth.js | bom plano B |
+| **Railway / Render** | crédito ou instância que dorme | simples de subir, roda Postgres + API juntos | dorme, cold start de 30 s+, limites apertados | ok para a API de WhatsApp |
+| **PocketBase** (Fly.io) | 3 VMs pequenas | arquivo único com banco + login + uploads | SQLite, sem SQL relacional avançado | só se quiser zero dependência |
+| **Firebase** | generoso | login fácil, tempo real | perde o SQL relacional deste modelo | não recomendo |
+| **Turso / SQLite na borda** | 9 GB | leitura rápida barata | relatórios relacionais e RLS sofrem | não recomendo |
+
+**Decisão sugerida:** Supabase para banco + login + storage, Vercel para o site. Custo inicial **R$ 0**.
+Quando a igreja passar de ~200 pessoas ativas ou o projeto começar a pausar com frequência, o Pro do
+Supabase (US$ 25/mês) resolve pausa e backup.
+
+Por que não “só um Postgres”: o app precisa de login, recuperação de senha, upload de foto e regras por
+igreja. No Supabase isso vem pronto e continua sendo Postgres — dá para sair depois com `pg_dump`.
+
+---
+
+## 3. Passo a passo — Supabase (15 minutos)
+
+1. <https://supabase.com> → **New project**
+   - **Region:** South America (São Paulo)
+   - guarde a senha do banco e o `Project ref`
+2. **SQL Editor → New query** → cole [`db/schema.sql`](../db/schema.sql) → **Run**.
+3. Repita com [`db/seed.sql`](../db/seed.sql) → cria igreja, 6 ministérios, 22 funções, 5 modelos de culto e
+   os cultos dos próximos 14 dias.
+4. **Authentication → Providers → Email:** ligue; desligue “Confirm email” no começo (a liderança aprova).
+   Em **URL Configuration**, adicione `http://localhost:5173` e o domínio final.
+5. **Project Settings → API:** copie `Project URL` e `anon public key` para `frontend/.env.local`.
+6. Crie o primeiro ADM Master:
+   - **Authentication → Users → Add user** (e-mail + senha do pastor);
+   - no SQL Editor:
+
+   ```sql
+   -- pegue os ids
+   select id, name from churches where slug = 'mepb';
+   select id, email from auth.users order by created_at desc limit 5;
+
+   insert into volunteers (church_id, user_id, name, email, status)
+   values ('<igreja>', '<user>', 'Pr. Josué Almeida', 'pastor@mepb.org.br', 'active');
+
+   insert into memberships (church_id, user_id, volunteer_id, role)
+   values ('<igreja>', '<user>', '<volunteer>', 'master');
+   ```
+7. **Storage:** bucket `avatars` (leitura pública, upload autenticado).
+8. **Settings → API → Exposed schemas:** só `public`.
+
+### Segurança
+
+- A chave `anon` pode ir no frontend — quem protege é a **RLS** (já ligada em todas as tabelas).
+- **Nunca** coloque a `service_role` no frontend; ela só existe dentro das Edge Functions.
+- `request_access()` é a única porta anônima (formulário e “solicitar acesso”). Para spam, ative captcha
+  (Turnstile) no Auth.
+- Dados de menores (infantil): só o essencial e com consentimento do responsável em `term_acceptances`.
+
+---
+
+## 4. Frontend na Vercel
+
+1. <https://vercel.com> → **Add New → Project** → importe o repositório.
+2. **Root Directory:** `frontend` · Framework **Vite** · Build `npm run build` · Output `dist`.
+3. **Environment Variables** (as mesmas do `.env.local`):
+
+   ```
+   VITE_SUPABASE_URL=https://xxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJ...
+   VITE_WHATSAPP_MODE=link
+   VITE_CHURCH_WHATSAPP=5581...
+   ```
+4. Deploy → **Settings → Domains** para apontar `voluntarios.mepb.org.br`.
+5. Se rota direta der 404, crie `frontend/vercel.json`:
+
+   ```json
+   { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+   ```
+
+O workflow `.github/workflows/deploy.yml` continua publicando no GitHub Pages como alternativa gratuita.
+
+---
+
+## 5. Migrar do navegador para o Postgres (sem quebrar nada)
+
+Hoje o app é **local-first**: cada dispositivo tem seu `mepb.db.v5`. A migração pode ser gradual.
+
+| Etapa | O que fazer | Resultado |
+| --- | --- | --- |
+| 1 | `schema.sql` + `seed.sql` no Supabase | banco criado, ainda sem uso |
+| 2 | Ligar **Supabase Auth** e trocar o `login()` por `supabase.auth.signInWithPassword` | login real, papéis vindos de `memberships` |
+| 3 | Trocar leituras do `store.tsx` por `supabase.from('...').select()` (os nomes das tabelas já batem com o app) | dados centralizados |
+| 4 | Escritas por RPC/funções (`request_access`, aprovar acesso, gerar escala) | consistência para todos |
+| 5 | Exportar o que já existe no navegador (Configurações → Dados → **Backup JSON**) e importar com um script | histórico preservado |
+| 6 | Desligar o `localStorage` como fonte de verdade, mantendo só cache | app multiusuário de verdade |
+
+Enquanto as etapas 2–4 não acontecem, **exporte o JSON de vez em quando** — é o backup do que a equipe já
+cadastrou.
+
+---
+
+## 6. Custos realistas
+
+| Item | Grátis até | Depois |
+| --- | --- | --- |
+| Supabase Free | 500 MB, 2 projetos, 50 mil MAU | Pro US$ 25/mês (8 GB, backup 7 dias, nunca pausa) |
+| Vercel Hobby | 100 GB de banda/mês | Pro US$ 20/mês |
+| Domínio `.org.br` | — | ~R$ 40/ano (registro.br) |
+| WhatsApp link (`wa.me`) | sempre | R$ 0 |
+| WhatsApp Cloud API | 1.000 mensagens de serviço/número/mês | utility R$ 0,035 · marketing R$ 0,3217 (ver `docs/whatsapp.md`) |
+| Backup externo | — | R$ 0 (GitHub Actions + `pg_dump`) |
+
+Uma igreja de 150 voluntários fica confortavelmente em **R$ 0/mês** no modo link.
+
+---
+
+## 7. Backup, LGPD e operação
+
+```bash
+# dump completo (restaura com pg_restore)
+pg_dump "$DATABASE_URL" -Fc -f mepb-$(date +%F).dump
 ```
 
-7. Em **Settings → API → Exposed schemas**, mantenha apenas `public`.
-
-### Segurança (leia antes de abrir para a igreja)
-
-- A chave `anon` pode ficar no frontend: quem protege é a **RLS**. Nunca coloque a `service_role` no front.
-- O schema já liga RLS em todas as tabelas e limita leitura/escrita por `memberships`.
-- A função `request_access()` é a única porta anônima (formulário público e “solicitar acesso”).
-  Se quiser proteção contra spam, ative **Turnstile/captcha** no Supabase Auth.
-- Dados de menores (ministério infantil): guarde só o essencial e marque o consentimento do responsável
-  em `term_acceptances`.
+- Agende o dump (cron local ou GitHub Action) e guarde **fora do repositório**. O plano Free do Supabase
+  não faz backup automático.
+- **LGPD:** consentimento em `term_acceptances`; exclusão a pedido apaga `volunteers` em cascata (escalas,
+  humor, consentimentos); registre o pedido antes, se precisar de trilha.
+- **Domínio/e-mail:** use o e-mail da igreja no SMTP do Supabase para convites não caírem em spam.
+- **Limites mudam:** confira as páginas oficiais de preços antes de prometer algo à liderança.
 
 ---
 
-## 3. Passo a passo — frontend na Vercel
+## 8. Checklist de subida
 
-1. <https://vercel.com> → **Add New → Project** → importe este repositório.
-2. **Root Directory:** `frontend` · **Framework:** Vite · **Build:** `npm run build` · **Output:** `dist`.
-3. Em **Environment Variables**, adicione as mesmas chaves do `.env.local`
-   (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_CHURCH_WHATSAPP`, `VITE_WHATSAPP_MODE`).
-4. Deploy. Depois: **Settings → Domains** para apontar `voluntarios.mepb.org.br` (ou o domínio que a igreja tiver).
-5. Crie `frontend/vercel.json` só se precisar de SPA fallback com rewrite (a Vercel já resolve rotas do Vite,
-   mas se aparecer 404 em rota direta, adicione):
-
-```json
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
-```
-
-### GitHub Pages (já configurado)
-
-O workflow `.github/workflows/deploy.yml` publica em cada push na `main`. Para funcionar com rotas do React Router,
-mantenha o `404.html` copiado no build (o workflow já faz isso) e ajuste `base` no `vite.config.ts` se o site
-ficar em `usuario.github.io/repositorio/`.
-
----
-
-## 4. Se/quando precisar de backend
-
-Casos que pedem servidor: WhatsApp Cloud API, e-mail, relatórios agendados, importação de planilhas, push.
-
-- **Render (free):** web service Node/Express, dorme após ~15 min de inatividade (primeiro acesso lento).
-- **Fly.io:** pequena VM gratuita, melhor para uptime; exige `Dockerfile`.
-- **Cloudflare Workers:** ótimo para o endpoint de WhatsApp (baixa latência, free tier diário).
-
-Contrato mínimo da API (já previsto no schema):
-
-```
-POST /api/whatsapp/send   { churchId, volunteerId, phone, body }   → grava em message_log
-POST /api/whatsapp/webhook                                        → status delivered/read
-POST /api/reminders       (cron 1x/dia)                           → lembretes 24h antes
-GET  /api/reports/export?month=YYYY-MM                            → CSV
-```
-
-Enquanto essa API não existir, **o modo link (wa.me) cobre 100% dos avisos manuais sem custo**
-— veja [`docs/whatsapp.md`](./whatsapp.md).
-
----
-
-## 5. Backup, LGPD e operação
-
-- **Backup semanal:** `pg_dump "$DATABASE_URL" -Fc -f mepb-$(date +%F).dump` (cron local ou GitHub Action).
-- **Exportar dados** em CSV pelo próprio app (Configurações → Dados) serve como backup “de leitura”.
-- **Exclusão a pedido do titular:** apagar `volunteers` em cascata remove escalas, humor e consentimentos.
-  Registre o pedido em `message_log`/`term_acceptances` antes, se precisar de trilha de auditoria.
-- **Domínio e e-mail oficiais:** use o e-mail da igreja no Supabase (SMTP próprio) para os convites não
-  caírem em spam.
-- **Limites do free tier mudam** — confira as páginas oficiais de preços antes de prometer algo à liderança.
-
----
-
-## 6. Checklist de subida
-
-- [ ] `db/schema.sql` rodado sem erro no SQL Editor
-- [ ] igreja + membership admin criados
-- [ ] `frontend/.env.local` com URL/chave do Supabase
+- [ ] projeto Supabase criado em São Paulo
+- [ ] `schema.sql` rodado sem erro
+- [ ] `seed.sql` rodado (ministérios, funções, modelos de culto)
+- [ ] usuário do pastor criado + `memberships.role = 'master'`
+- [ ] `frontend/.env.local` com URL e chave `anon`
 - [ ] número oficial em `churches.whatsapp_number` e em Configurações → WhatsApp
 - [ ] deploy da Vercel verde e domínio apontado
-- [ ] login real testado (admin, líder e voluntário)
+- [ ] login testado com os 4 níveis (master, ADM, líder, voluntário)
 - [ ] pedido de acesso aprovado ponta a ponta
-- [ ] backup agendado e testado (restaurar em um projeto de teste)
+- [ ] backup agendado e **testado** (restaurar em um projeto de teste)

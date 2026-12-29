@@ -198,7 +198,9 @@ export const PERIOD_LABEL: Record<string, string> = {
 export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const downloadFile = (filename: string, content: string, type = 'text/csv;charset=utf-8;') => {
-  const blob = new Blob(['\ufeff' + content], { type });
+  // BOM só no CSV (Excel reconhece acentos); JSON precisa ficar limpo
+  const bom = type.includes('csv') ? '\ufeff' : '';
+  const blob = new Blob([bom + content], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

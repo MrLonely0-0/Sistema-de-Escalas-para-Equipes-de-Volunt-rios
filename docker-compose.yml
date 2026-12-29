@@ -1,3 +1,6 @@
+# ATENÇÃO: este compose é da stack Django legada (backend/), que NÃO é usada pela build atual.
+# Para o banco do app (schema + seed da MEPB), use: docker compose -f db/docker-compose.yml up -d
+
 services:
   postgres:
     image: postgres:15-alpine

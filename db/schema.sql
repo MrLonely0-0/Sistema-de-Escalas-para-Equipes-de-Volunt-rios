@@ -70,11 +70,16 @@ create table if not exists memberships (
   church_id    uuid not null references churches(id) on delete cascade,
   user_id      uuid not null references auth.users(id) on delete cascade,
   volunteer_id uuid references volunteers(id) on delete cascade,
-  role         text not null default 'volunteer' check (role in ('admin', 'leader', 'volunteer')),
+  -- master = ADM Master (igreja + papéis) · admin = ADM · leader = líder · volunteer = voluntário
+  role         text not null default 'volunteer' check (role in ('master', 'admin', 'leader', 'volunteer')),
   active       boolean not null default true,
   created_at   timestamptz not null default now(),
   unique (church_id, user_id)
 );
+-- bases criadas antes do ADM Master precisam do novo check
+alter table memberships drop constraint if exists memberships_role_check;
+alter table memberships add constraint memberships_role_check
+  check (role in ('master', 'admin', 'leader', 'volunteer'));
 
 -- ============================================================================
 -- 2. ESTRUTURA ORGANIZACIONAL
@@ -434,11 +439,29 @@ create or replace function is_church_member(target uuid) returns boolean as $$
   );
 $$ language sql security definer stable;
 
+-- ADM Master e ADM: enxergam a igreja inteira
+create or replace function is_church_admin(target uuid) returns boolean as $$
+  select exists (
+    select 1 from memberships m
+    where m.church_id = target and m.user_id = auth.uid() and m.active and m.role in ('master', 'admin')
+  );
+$$ language sql security definer stable;
+
+-- Líder ou acima: cadastra cultos/horários, gera escalas e adiciona pessoas
 create or replace function is_church_manager(target uuid) returns boolean as $$
   select exists (
     select 1 from memberships m
-    where m.church_id = target and m.user_id = auth.uid() and m.active and m.role in ('admin', 'leader')
+    where m.church_id = target and m.user_id = auth.uid() and m.active and m.role in ('master', 'admin', 'leader')
   );
+$$ language sql security definer stable;
+
+-- Ministérios que a pessoa lidera (para filtrar escalas de líder)
+create or replace function led_departments(target uuid) returns setof uuid as $$
+  select dl.department_id
+  from department_leaders dl
+  join volunteers v on v.id = dl.volunteer_id
+  join departments d on d.id = dl.department_id
+  where v.user_id = auth.uid() and d.church_id = target;
 $$ language sql security definer stable;
 
 -- aplica RLS em todas as tabelas com church_id
@@ -569,5 +592,7 @@ group by v.id, v.church_id, v.name, date_trunc('month', e.event_date);
 --
 --   depois de criar o usuário no Supabase Auth:
 --   insert into memberships (church_id, user_id, role)
---   values ('<church_id>', '<auth_user_id>', 'admin');
+--   values ('<church_id>', '<auth_user_id>', 'master');   -- master | admin | leader | volunteer
+--
+--   ou rode db/seed.sql, que já cria a igreja, os ministérios, as funções e os modelos de culto.
 -- ============================================================================

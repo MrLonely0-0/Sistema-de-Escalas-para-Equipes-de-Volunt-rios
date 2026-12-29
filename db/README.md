@@ -1,0 +1,110 @@
+# Banco de dados — MEPB · Voluntários
+
+Dois arquivos e nada mais:
+
+| Arquivo | O que faz |
+| --- | --- |
+| [`schema.sql`](./schema.sql) | cria tudo: 31 tabelas, índices, RLS, funções, views e o RPC público `request_access()` |
+| [`seed.sql`](./seed.sql) | popula a igreja MEPB: 6 ministérios, 22 funções, 10 tags, 5 modelos de culto com vagas e os eventos dos próximos 14 dias |
+
+> **Estado atual:** o app roda **local-first** (os dados ficam no navegador). O esquema abaixo é o destino
+> definitivo — os passos de conexão estão em [`docs/banco-e-deploy.md`](../docs/banco-e-deploy.md).
+
+---
+
+## Rodar em 3 minutos
+
+### a) Supabase (recomendado)
+
+1. <https://supabase.com> → **New project** → região **South America (São Paulo)** → defina a senha do banco.
+2. **SQL Editor → New query** → cole `schema.sql` → **Run**.
+3. Repita com `seed.sql`.
+4. Pronto: em **Table Editor** você vê `churches`, `departments`, `event_templates` e os eventos já publicados.
+
+### b) Postgres local (Docker) — um comando
+
+```bash
+docker compose -f db/docker-compose.yml up -d
+psql "postgres://mepb:mepb@localhost:5433/mepb" -c 'select name from departments order by 1;'
+```
+
+O [`docker-compose.yml`](./docker-compose.yml) já roda `auth-stub.sql` (schema `auth` do Supabase),
+`schema.sql` e `seed.sql` na primeira subida. Porta **5433** para não conflitar com o compose do Django legado.
+
+Sem Docker:
+
+```bash
+psql "$DATABASE_URL" -f db/auth-stub.sql   # só em Postgres puro, não no Supabase
+psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/seed.sql
+```
+
+Em Postgres puro a RLS não protege nada (sem JWT), então use essa instância só para desenvolvimento.
+
+### c) Neon / Railway / Render Postgres
+
+Mesma sequência: crie o banco, rode o stub de `auth.uid()` acima, depois `schema.sql` e `seed.sql`.
+Sem Supabase você também precisa resolver login (Clerk, Auth.js) e storage de fotos.
+
+---
+
+## O que o seed cria
+
+| Item | Conteúdo |
+| --- | --- |
+| Igreja | `Igreja MEPB` · Recife · PE · fuso `America/Recife` · assinatura “Equipe MEPB · Voluntários” |
+| Ministérios | Louvor, Mídia, Recepção, Sonoplastia, Infantil, Intercessão (com cor e ícone) |
+| Funções | 22 cargos com descrição e requisitos (ex.: Baterista, Operador de Projeção, Professor Kids) |
+| Tags | manhã/noite, líder de turno, em treinamento, toca de ouvido, tem carro, cuidado pastoral… |
+| Modelos de culto | Domingo noite 19h, Domingo manhã 10h, Quarta 19h30, Ensaio do Louvor sábado 18h, Evento especial |
+| Eventos | os cultos dos próximos 14 dias já `published`, com todas as vagas abertas |
+
+Rodar `seed.sql` de novo não duplica nada.
+
+---
+
+## Papeis (RLS)
+
+| Papel | Regra no banco |
+| --- | --- |
+| `master` (ADM Master) | `is_church_admin()` → igreja inteira + papéis |
+| `admin` (ADM) | `is_church_admin()` |
+| `leader` (Líder) | `is_church_manager()` → escreve cultos, escalas, pessoas, tags, modelos |
+| `volunteer` | lê a igreja; escreve só a própria disponibilidade/humor |
+
+As funções auxiliares ficam em `schema.sql`: `is_church_member`, `is_church_manager`, `is_church_admin`,
+`led_departments` (ministérios que a pessoa lidera) e o RPC `request_access()` para quem ainda não tem login.
+
+---
+
+## Consultas úteis
+
+```sql
+-- cobertura dos próximos cultos
+select title, event_date, covered || '/' || total as vagas, coverage_pct
+from v_event_coverage where event_date >= current_date order by event_date;
+
+-- quem está mais carregado no mês
+select name, assignments, confirmed from v_volunteer_load
+where month = date_trunc('month', current_date)::date order by assignments desc limit 10;
+
+-- quem lidera cada ministério
+select d.name as ministerio, v.name as lider
+from departments d
+join department_leaders dl on dl.department_id = d.id
+join volunteers v on v.id = dl.volunteer_id
+order by 1;
+```
+
+## Backup
+
+```bash
+# dump completo (formato custom, restaura com pg_restore)
+pg_dump "$DATABASE_URL" -Fc -o -f mepb-$(date +%F).dump
+
+# só os dados, para levar entre projetos
+pg_dump "$DATABASE_URL" --data-only --table=churches --table=departments -f dados.sql
+```
+
+No Supabase, o plano gratuito **não tem backup automático** — agende esse `pg_dump` (cron local ou GitHub
+Action) e guarde o arquivo fora do repositório. Detalhes em [`docs/banco-e-deploy.md`](../docs/banco-e-deploy.md).

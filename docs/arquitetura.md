@@ -84,6 +84,17 @@ líder/admin aprova em *Configurações → Acessos* → cria voluntário + cont
 
 ## Legado
 
+## Banco e WhatsApp
+
+- O modelo definitivo está em [`db/schema.sql`](../db/schema.sql) (31 tabelas, RLS, views, RPC) e os dados
+  iniciais em [`db/seed.sql`](../db/seed.sql). O app ainda é **local-first**; a migração está descrita em
+  [`banco-e-deploy.md`](./banco-e-deploy.md).
+- As Edge Functions de WhatsApp (`whatsapp-send`, `whatsapp-webhook`, `reminders`) vivem em
+  [`supabase/functions/`](../supabase/functions/) e mantêm o token da Meta fora do frontend.
+- Exportação: **Configurações → Dados** gera backup JSON e CSV sem depender de servidor.
+
+---
+
 A pasta `backend/` tem o esqueleto de uma API Django de uma versão anterior do projeto. **Não é usada** pela
 build atual (o frontend não faz chamadas a ela) e está mantida apenas como referência histórica; pode ser
 removida quando a API nova (Supabase/Worker) entrar no ar.
