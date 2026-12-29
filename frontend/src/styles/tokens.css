@@ -1,0 +1,95 @@
+/* =========================================================
+   voluntar. — Design tokens
+   Inspirado na linguagem visual do Voluts: leve, pastel,
+   arredondado, com CTAs em índigo e laranja.
+   ========================================================= */
+:root {
+  /* Superfícies */
+  --bg: #f5f4fa;
+  --bg-soft: #fbfaff;
+  --surface: #ffffff;
+  --surface-2: #fbfaff;
+  --surface-3: #f2f0fa;
+  --line: #eceaf4;
+  --line-strong: #dedbee;
+
+  /* Texto */
+  --ink: #16142b;
+  --ink-2: #45425c;
+  --muted: #82809a;
+  --muted-2: #a5a2b8;
+  --on-primary: #ffffff;
+
+  /* Marca */
+  --primary: #4b3ed8;
+  --primary-600: #3d31bd;
+  --primary-700: #3227a0;
+  --primary-050: #efecfe;
+  --primary-100: #e2ddfd;
+  --accent: #f4814b;
+  --accent-600: #e06c35;
+  --accent-050: #ffede2;
+
+  /* Paleta pastel (chips, ícones, gráficos) */
+  --mint: #e6f7ef;
+  --mint-ink: #0f8a61;
+  --lilac: #efeafe;
+  --lilac-ink: #5b45d6;
+  --peach: #ffede3;
+  --peach-ink: #bf5824;
+  --sky: #e8f1fe;
+  --sky-ink: #2665c9;
+  --rose: #ffe9ec;
+  --rose-ink: #c93a4b;
+  --gold: #fff4da;
+  --gold-ink: #a37812;
+  --teal: #e3f6f7;
+  --teal-ink: #177f86;
+
+  /* Estados */
+  --success: #16976b;
+  --success-bg: #e6f7ef;
+  --warning: #d99412;
+  --warning-bg: #fff4da;
+  --danger: #d94550;
+  --danger-bg: #ffe9ec;
+  --info: #2665c9;
+  --info-bg: #e8f1fe;
+
+  /* Raios */
+  --r-xs: 10px;
+  --r-sm: 14px;
+  --r-md: 18px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* Sombras */
+  --sh-xs: 0 1px 2px rgba(22, 20, 43, 0.05);
+  --sh-sm: 0 2px 6px rgba(22, 20, 43, 0.05), 0 8px 20px rgba(22, 20, 43, 0.04);
+  --sh-md: 0 10px 30px rgba(22, 20, 43, 0.07);
+  --sh-lg: 0 24px 60px rgba(22, 20, 43, 0.14);
+  --sh-primary: 0 10px 24px rgba(75, 62, 216, 0.28);
+  --sh-accent: 0 10px 24px rgba(244, 129, 75, 0.3);
+
+  /* Layout */
+  --sidebar-w: 262px;
+  --topbar-h: 72px;
+  --page-max: 1440px;
+
+  /* Tipografia */
+  --font: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Movimento */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 0.22s;
+
+  /* Gradientes de marca */
+  --grad-primary: linear-gradient(135deg, #5b4cf0 0%, #4b3ed8 45%, #3a2ec0 100%);
+  --grad-accent: linear-gradient(135deg, #ffa06b 0%, #f4814b 100%);
+  --grad-hero: radial-gradient(120% 120% at 12% 0%, #efeafe 0%, #f7f5ff 42%, #fff7f2 100%);
+  --grad-mesh: radial-gradient(60% 60% at 20% 20%, rgba(91, 76, 240, 0.18), transparent 70%),
+    radial-gradient(50% 50% at 85% 10%, rgba(244, 129, 75, 0.2), transparent 70%),
+    radial-gradient(60% 60% at 70% 90%, rgba(23, 151, 133, 0.14), transparent 70%);
+}
