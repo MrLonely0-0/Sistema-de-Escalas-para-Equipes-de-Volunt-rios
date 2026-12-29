@@ -155,6 +155,18 @@ No print, o serviço estava como **Language: Docker** (Web Service). Se ele já 
 | `VITE_WHATSAPP_SERVICE_URL` | deixe **vazio por enquanto** (preenche no passo 4.1) |
 
 3. **Save Changes**.
+
+> 💡 Atalho: no Render, o botão **"+ Add from env"** aceita o bloco inteiro de uma vez —
+> cole isto (trocando os dois valores pelos do passo 1.7):
+>
+> ```
+> VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+> VITE_SUPABASE_ANON_KEY=eyJ...
+> VITE_CHURCH_SLUG=mepb
+> ```
+>
+> Não cole a `service_role`/Secret key aqui: tudo que começa com `VITE_` vai para o
+> bundle público do site.
 4. ⚠️ Static Site **não rebuilda sozinho** ao mudar variável:
    vá em **Manual Deploy** → **Clear build cache & deploy**.
    Sem esse passo o site continua em modo demo.
