@@ -1,60 +1,66 @@
 /* =========================================================
-   voluntar. — Design tokens
-   Inspirado na linguagem visual do Voluts: leve, pastel,
-   arredondado, com CTAs em índigo e laranja.
+   MEPB · Voluntários — Design tokens
+   Paleta oficial:
+   #042120 · #349194 · #81b4b1 · #e3dac5 · #f2f2f2 · #51181e · #0a4e50
    ========================================================= */
 :root {
   /* Superfícies */
-  --bg: #f5f4fa;
-  --bg-soft: #fbfaff;
+  --bg: #f4f2ed;
+  --bg-soft: #faf8f4;
   --surface: #ffffff;
-  --surface-2: #fbfaff;
-  --surface-3: #f2f0fa;
-  --line: #eceaf4;
-  --line-strong: #dedbee;
+  --surface-2: #fbfaf6;
+  --surface-3: #ece9e1;
+  --line: #e7e3d9;
+  --line-strong: #d8d2c3;
 
   /* Texto */
-  --ink: #16142b;
-  --ink-2: #45425c;
-  --muted: #82809a;
-  --muted-2: #a5a2b8;
+  --ink: #042120;
+  --ink-2: #2b4644;
+  --muted: #5c7573;
+  --muted-2: #8da09e;
   --on-primary: #ffffff;
 
   /* Marca */
-  --primary: #4b3ed8;
-  --primary-600: #3d31bd;
-  --primary-700: #3227a0;
-  --primary-050: #efecfe;
-  --primary-100: #e2ddfd;
-  --accent: #f4814b;
-  --accent-600: #e06c35;
-  --accent-050: #ffede2;
+  --primary: #0a4e50;
+  --primary-600: #073d3f;
+  --primary-700: #042120;
+  --primary-050: #e6efee;
+  --primary-100: #cfe1df;
+  --primary-200: #a9cbc8;
+  --accent: #51181e;
+  --accent-600: #3d1216;
+  --accent-050: #f5e9e9;
+  --accent-100: #ecd7d8;
+  --sand: #e3dac5;
+  --sand-ink: #6d5a2f;
+  --sand-050: #f3eee3;
+  --seal: #349194;
 
   /* Paleta pastel (chips, ícones, gráficos) */
-  --mint: #e6f7ef;
-  --mint-ink: #0f8a61;
-  --lilac: #efeafe;
-  --lilac-ink: #5b45d6;
-  --peach: #ffede3;
-  --peach-ink: #bf5824;
-  --sky: #e8f1fe;
-  --sky-ink: #2665c9;
-  --rose: #ffe9ec;
-  --rose-ink: #c93a4b;
-  --gold: #fff4da;
-  --gold-ink: #a37812;
-  --teal: #e3f6f7;
-  --teal-ink: #177f86;
+  --mint: #e2f1ee;
+  --mint-ink: #0a4e50;
+  --lilac: #e5efef;
+  --lilac-ink: #2a6f74;
+  --peach: #f3eee2;
+  --peach-ink: #7a6634;
+  --sky: #dfeaec;
+  --sky-ink: #24595e;
+  --rose: #f4e6e7;
+  --rose-ink: #6c2027;
+  --gold: #f1e8d5;
+  --gold-ink: #6d5a2f;
+  --teal: #e0eeed;
+  --teal-ink: #0a4e50;
 
   /* Estados */
-  --success: #16976b;
-  --success-bg: #e6f7ef;
-  --warning: #d99412;
-  --warning-bg: #fff4da;
-  --danger: #d94550;
-  --danger-bg: #ffe9ec;
-  --info: #2665c9;
-  --info-bg: #e8f1fe;
+  --success: #2f7d5b;
+  --success-bg: #e4f1e9;
+  --warning: #96762c;
+  --warning-bg: #f4ecd9;
+  --danger: #8c2f34;
+  --danger-bg: #f6e7e7;
+  --info: #2a6f74;
+  --info-bg: #e4eef0;
 
   /* Raios */
   --r-xs: 10px;
@@ -65,12 +71,12 @@
   --r-pill: 999px;
 
   /* Sombras */
-  --sh-xs: 0 1px 2px rgba(22, 20, 43, 0.05);
-  --sh-sm: 0 2px 6px rgba(22, 20, 43, 0.05), 0 8px 20px rgba(22, 20, 43, 0.04);
-  --sh-md: 0 10px 30px rgba(22, 20, 43, 0.07);
-  --sh-lg: 0 24px 60px rgba(22, 20, 43, 0.14);
-  --sh-primary: 0 10px 24px rgba(75, 62, 216, 0.28);
-  --sh-accent: 0 10px 24px rgba(244, 129, 75, 0.3);
+  --sh-xs: 0 1px 2px rgba(4, 33, 32, 0.05);
+  --sh-sm: 0 2px 6px rgba(4, 33, 32, 0.05), 0 8px 20px rgba(4, 33, 32, 0.04);
+  --sh-md: 0 10px 30px rgba(4, 33, 32, 0.08);
+  --sh-lg: 0 24px 60px rgba(4, 33, 32, 0.16);
+  --sh-primary: 0 10px 24px rgba(10, 78, 80, 0.26);
+  --sh-accent: 0 10px 24px rgba(81, 24, 30, 0.26);
 
   /* Layout */
   --sidebar-w: 262px;
@@ -78,18 +84,20 @@
   --page-max: 1440px;
 
   /* Tipografia */
-  --font: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Lora', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
 
   /* Movimento */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 0.22s;
 
   /* Gradientes de marca */
-  --grad-primary: linear-gradient(135deg, #5b4cf0 0%, #4b3ed8 45%, #3a2ec0 100%);
-  --grad-accent: linear-gradient(135deg, #ffa06b 0%, #f4814b 100%);
-  --grad-hero: radial-gradient(120% 120% at 12% 0%, #efeafe 0%, #f7f5ff 42%, #fff7f2 100%);
-  --grad-mesh: radial-gradient(60% 60% at 20% 20%, rgba(91, 76, 240, 0.18), transparent 70%),
-    radial-gradient(50% 50% at 85% 10%, rgba(244, 129, 75, 0.2), transparent 70%),
-    radial-gradient(60% 60% at 70% 90%, rgba(23, 151, 133, 0.14), transparent 70%);
+  --grad-primary: linear-gradient(135deg, #116163 0%, #0a4e50 48%, #042120 100%);
+  --grad-accent: linear-gradient(135deg, #6b242c 0%, #51181e 100%);
+  --grad-hero: radial-gradient(120% 120% at 12% 0%, #e9f1ef 0%, #f6f4ee 46%, #fbf8f2 100%);
+  --grad-mesh: radial-gradient(58% 58% at 18% 18%, rgba(52, 145, 148, 0.16), transparent 70%),
+    radial-gradient(48% 48% at 86% 8%, rgba(81, 24, 30, 0.1), transparent 70%),
+    radial-gradient(60% 60% at 74% 92%, rgba(129, 180, 177, 0.26), transparent 70%),
+    radial-gradient(45% 45% at 8% 92%, rgba(227, 218, 197, 0.5), transparent 70%);
 }

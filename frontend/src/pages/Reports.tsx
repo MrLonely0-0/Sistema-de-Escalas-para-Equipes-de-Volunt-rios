@@ -184,9 +184,9 @@ export const Reports: React.FC = () => {
                 thickness={14}
                 segments={[
                   { value: checkedIn, color: '#16976B' },
-                  { value: allSlots.filter((s) => s.status === 'confirmed').length, color: '#4B3ED8' },
-                  { value: allSlots.filter((s) => s.status === 'assigned').length, color: '#A99FF8' },
-                  { value: allSlots.filter((s) => s.status === 'open').length, color: '#F4814B' },
+                  { value: allSlots.filter((s) => s.status === 'confirmed').length, color: '#0A4E50' },
+                  { value: allSlots.filter((s) => s.status === 'assigned').length, color: '#81B4B1' },
+                  { value: allSlots.filter((s) => s.status === 'open').length, color: '#51181E' },
                   { value: absent, color: '#D94550' },
                 ]}
                 center={
@@ -201,9 +201,9 @@ export const Reports: React.FC = () => {
               <div className="col gap-8 grow">
                 {[
                   ['Presentes', checkedIn, '#16976B'],
-                  ['Confirmadas', allSlots.filter((s) => s.status === 'confirmed').length, '#4B3ED8'],
-                  ['Escaladas', allSlots.filter((s) => s.status === 'assigned').length, '#A99FF8'],
-                  ['Em aberto', allSlots.filter((s) => s.status === 'open').length, '#F4814B'],
+                  ['Confirmadas', allSlots.filter((s) => s.status === 'confirmed').length, '#0A4E50'],
+                  ['Escaladas', allSlots.filter((s) => s.status === 'assigned').length, '#81B4B1'],
+                  ['Em aberto', allSlots.filter((s) => s.status === 'open').length, '#51181E'],
                   ['Ausências', absent, '#D94550'],
                 ].map(([l, v, c]) => (
                   <div className="row gap-6" key={l as string}>

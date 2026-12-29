@@ -12,7 +12,7 @@ export const Avatar: React.FC<{
   rounded?: boolean;
   status?: boolean;
   style?: React.CSSProperties;
-}> = ({ name, color = '#4B3ED8', size = 36, rounded, status, style }) => (
+}> = ({ name, color = '#0A4E50', size = 36, rounded, status, style }) => (
   <div
     className={cn('avatar', rounded && 'rounded')}
     style={{

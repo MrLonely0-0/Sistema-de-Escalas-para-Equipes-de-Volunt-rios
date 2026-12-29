@@ -7,7 +7,7 @@ export const TrendChart: React.FC<{
   height?: number;
   color?: string;
   showGrid?: boolean;
-}> = ({ data, labels, height = 130, color = '#4B3ED8', showGrid }) => {
+}> = ({ data, labels, height = 130, color = '#0A4E50', showGrid }) => {
   const w = 100;
   const max = Math.max(...data, 1);
   const min = Math.min(...data, 0);
@@ -66,7 +66,7 @@ export const BarChart: React.FC<{
   height?: number;
   color?: string;
   suffix?: string;
-}> = ({ data, height = 150, color = '#4B3ED8', suffix }) => {
+}> = ({ data, height = 150, color = '#0A4E50', suffix }) => {
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <div className="row gap-8" style={{ alignItems: 'flex-end', height, paddingTop: 8 }}>

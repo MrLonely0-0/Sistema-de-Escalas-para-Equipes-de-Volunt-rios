@@ -506,9 +506,9 @@ export const Dashboard: React.FC = () => {
                   size={124}
                   segments={[
                     { value: slotCounts.checked, color: '#16976B' },
-                    { value: slotCounts.confirmed, color: '#4B3ED8' },
-                    { value: slotCounts.assigned, color: '#A99FF8' },
-                    { value: slotCounts.open, color: '#F4814B' },
+                    { value: slotCounts.confirmed, color: '#0A4E50' },
+                    { value: slotCounts.assigned, color: '#81B4B1' },
+                    { value: slotCounts.open, color: '#51181E' },
                     { value: slotCounts.absent, color: '#D94550' },
                   ]}
                   center={
@@ -523,9 +523,9 @@ export const Dashboard: React.FC = () => {
                 <div className="col gap-8">
                   {[
                     ['Presentes', slotCounts.checked, '#16976B'],
-                    ['Confirmadas', slotCounts.confirmed, '#4B3ED8'],
-                    ['Escaladas', slotCounts.assigned, '#A99FF8'],
-                    ['Em aberto', slotCounts.open, '#F4814B'],
+                    ['Confirmadas', slotCounts.confirmed, '#0A4E50'],
+                    ['Escaladas', slotCounts.assigned, '#81B4B1'],
+                    ['Em aberto', slotCounts.open, '#51181E'],
                   ].map(([label, value, color]) => (
                     <div className="row gap-6" key={label as string}>
                       <span style={{ width: 8, height: 8, borderRadius: 3, background: color as string }} />

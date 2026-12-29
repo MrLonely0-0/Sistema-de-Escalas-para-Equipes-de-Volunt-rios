@@ -33,7 +33,7 @@ const mulberry = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const AVATAR = ['#5B4CF0', '#F4814B', '#17A88E', '#3E8BD8', '#C0519A', '#D9A02B', '#7A5AF8', '#2C9C7A', '#E06C35', '#6D6AF0', '#B45BC4', '#1E9AA8', '#4B7BE5', '#E1536B'];
+const AVATAR = ['#0A4E50', '#349194', '#51181E', '#2F6E68', '#7A6634', '#1F5F4E', '#6C2027', '#4F8C88', '#183D33', '#6B4A3A', '#2A6F74', '#8A7550', '#3D5C5A', '#5A3040'];
 
 const PEOPLE: [string, string, string, string][] = [
   ['Ana Clara Ribeiro', 'ana.ribeiro', 'Louvor', '1996-03-14'],
@@ -65,12 +65,12 @@ const PEOPLE: [string, string, string, string][] = [
 ];
 
 const COLORS: Record<string, string> = {
-  Louvor: '#5B4CF0',
-  Mídia: '#2665C9',
-  Recepção: '#0F8A61',
-  Sonoplastia: '#BF5824',
-  Infantil: '#A37812',
-  Intercessão: '#177F86',
+  Louvor: '#349194',
+  Mídia: '#0A4E50',
+  Recepção: '#4F8C88',
+  Sonoplastia: '#51181E',
+  Infantil: '#A98F5F',
+  Intercessão: '#042120',
 };
 
 export function buildSeed(): DB {
@@ -106,38 +106,38 @@ export function buildSeed(): DB {
   type RoleSpec = [string, string, string, string, string[]?, string?];
   const roleSpecs: Record<string, RoleSpec[]> = {
     Louvor: [
-      ['Ministro de Louvor', 'Conduz o louvor, define repertório e direciona a banda.', 'music', '#5B4CF0', ['Chegar 45 min antes', 'Definir tom e ordem das músicas', 'Vestimenta: social casual'],],
-      ['Backing Vocal', 'Apoia o vocal principal com harmonias e segunda voz.', 'mic', '#7A5AF8', ['Ensaio na quinta-feira', 'Saber harmonizar', 'Código de vestimenta do culto']],
-      ['Guitarrista', 'Executa guitarra base e solos conforme repertório.', 'guitar', '#B45BC4', ['Ter pedalboard própria', 'Chegar 40 min antes para passagem de som']],
-      ['Baixista', 'Sustenta a harmonia e o groove da banda.', 'guitar', '#8B5CF6', ['Levar contrabaixo e cabo', 'Conhecer cifras em todos os tons']],
-      ['Baterista', 'Conduz o ritmo e a dinâmica do louvor.', 'drum', '#C0519A', ['Chegar 1h antes para montar', 'Levar baquetas e fones']],
-      ['Tecladista', 'Camadas de teclado, piano e pads.', 'piano', '#6D6AF0', ['Chegar 40 min antes', 'Levar fone de referência']],
-      ['Violonista', 'Violão base para cultos menores e salas.', 'guitar', '#A855F7', ['Afinador próprio']],
+      ['Ministro de Louvor', 'Conduz o louvor, define repertório e direciona a banda.', 'music', '#349194', ['Chegar 45 min antes', 'Definir tom e ordem das músicas', 'Vestimenta: social casual'],],
+      ['Backing Vocal', 'Apoia o vocal principal com harmonias e segunda voz.', 'mic', '#4F8C88', ['Ensaio na quinta-feira', 'Saber harmonizar', 'Código de vestimenta do culto']],
+      ['Guitarrista', 'Executa guitarra base e solos conforme repertório.', 'guitar', '#6C2027', ['Ter pedalboard própria', 'Chegar 40 min antes para passagem de som']],
+      ['Baixista', 'Sustenta a harmonia e o groove da banda.', 'guitar', '#2A6F74', ['Levar contrabaixo e cabo', 'Conhecer cifras em todos os tons']],
+      ['Baterista', 'Conduz o ritmo e a dinâmica do louvor.', 'drum', '#51181E', ['Chegar 1h antes para montar', 'Levar baquetas e fones']],
+      ['Tecladista', 'Camadas de teclado, piano e pads.', 'piano', '#3D5C5A', ['Chegar 40 min antes', 'Levar fone de referência']],
+      ['Violonista', 'Violão base para cultos menores e salas.', 'guitar', '#2F6E68', ['Afinador próprio']],
     ],
     Mídia: [
-      ['Coordenador de Mídia', 'Organiza escalas, equipamentos e a equipe do culto.', 'layout-grid', '#2665C9', ['Chegar 1h antes', 'Conferir checklist de equipamentos']],
-      ['Operador de Projeção', 'Projeta letras, avisos e versículos no telão.', 'monitor', '#3E8BD8', ['Chegar 40 min antes', 'Conferir playlist do Holyrics']],
-      ['Operador de Câmera', 'Captação de imagem para transmissão e registro.', 'video', '#1E9AA8', ['Chegar 40 min antes', 'Levar cartão de memória']],
-      ['Fotógrafo', 'Cobertura fotográfica dos cultos e eventos.', 'camera', '#17A88E', ['Sem flash durante a palavra', 'Entregar fotos em 48h']],
-      ['Operador de Live', 'Configura transmissão e chat das redes.', 'radio', '#4B7BE5', ['Testar internet 30 min antes']],
+      ['Coordenador de Mídia', 'Organiza escalas, equipamentos e a equipe do culto.', 'layout-grid', '#0A4E50', ['Chegar 1h antes', 'Conferir checklist de equipamentos']],
+      ['Operador de Projeção', 'Projeta letras, avisos e versículos no telão.', 'monitor', '#349194', ['Chegar 40 min antes', 'Conferir playlist do Holyrics']],
+      ['Operador de Câmera', 'Captação de imagem para transmissão e registro.', 'video', '#2A6F74', ['Chegar 40 min antes', 'Levar cartão de memória']],
+      ['Fotógrafo', 'Cobertura fotográfica dos cultos e eventos.', 'camera', '#4F8C88', ['Sem flash durante a palavra', 'Entregar fotos em 48h']],
+      ['Operador de Live', 'Configura transmissão e chat das redes.', 'radio', '#1F5F4E', ['Testar internet 30 min antes']],
     ],
     Recepção: [
-      ['Líder de Recepção', 'Coordena a equipe do turno e a ocupação do templo.', 'users', '#0F8A61', ['Chegar 50 min antes', 'Briefing com a equipe']],
-      ['Recepcionista', 'Recebe, orienta e acolhe os visitantes.', 'hand-heart', '#2C9C7A', ['Chegar 40 min antes', 'Uniforme: camiseta da igreja']],
-      ['Estacionamento', 'Organiza o fluxo de veículos e a segurança.', 'car', '#17A88E', ['Chegar 50 min antes', 'Colete refletivo']],
+      ['Líder de Recepção', 'Coordena a equipe do turno e a ocupação do templo.', 'users', '#2F6E68', ['Chegar 50 min antes', 'Briefing com a equipe']],
+      ['Recepcionista', 'Recebe, orienta e acolhe os visitantes.', 'hand-heart', '#4F8C88', ['Chegar 40 min antes', 'Uniforme: camiseta da igreja']],
+      ['Estacionamento', 'Organiza o fluxo de veículos e a segurança.', 'car', '#2F7D5B', ['Chegar 50 min antes', 'Colete refletivo']],
     ],
     Sonoplastia: [
-      ['Técnico de Som', 'Opera mesa, microfones e monitoração do culto.', 'audio-lines', '#BF5824', ['Chegar 1h antes', 'Checklist de canais']],
-      ['Microfonista', 'Apoia a passagem de som e troca de microfones.', 'mic-vocal', '#E06C35', ['Chegar 1h antes']],
+      ['Técnico de Som', 'Opera mesa, microfones e monitoração do culto.', 'audio-lines', '#51181E', ['Chegar 1h antes', 'Checklist de canais']],
+      ['Microfonista', 'Apoia a passagem de som e troca de microfones.', 'mic-vocal', '#6B4A3A', ['Chegar 1h antes']],
     ],
     Infantil: [
-      ['Coordenador Infantil', 'Cuida da segurança e do planejamento do ministério.', 'baby', '#A37812', ['Chegar 40 min antes', 'Checklist de presença']],
-      ['Professor Kids', 'Ministra a aula conforme a faixa etária.', 'book-open', '#D9A02B', ['Estudar a lição da semana', 'Chegar 30 min antes']],
-      ['Auxiliar Kids', 'Apoia o professor com as crianças.', 'sparkles', '#C99A1E', ['Chegar 30 min antes']],
+      ['Coordenador Infantil', 'Cuida da segurança e do planejamento do ministério.', 'baby', '#A98F5F', ['Chegar 40 min antes', 'Checklist de presença']],
+      ['Professor Kids', 'Ministra a aula conforme a faixa etária.', 'book-open', '#8A7550', ['Estudar a lição da semana', 'Chegar 30 min antes']],
+      ['Auxiliar Kids', 'Apoia o professor com as crianças.', 'sparkles', '#6D5A2F', ['Chegar 30 min antes']],
     ],
     Intercessão: [
-      ['Líder de Intercessão', 'Conduz os momentos de oração da igreja.', 'flame', '#177F86', ['Chegar 1h antes', 'Trazer pedidos da semana']],
-      ['Intercessor', 'Intercede pelos cultos e pelas famílias.', 'heart-handshake', '#1E9AA8', ['Chegar 50 min antes']],
+      ['Líder de Intercessão', 'Conduz os momentos de oração da igreja.', 'flame', '#0A4E50', ['Chegar 1h antes', 'Trazer pedidos da semana']],
+      ['Intercessor', 'Intercede pelos cultos e pelas famílias.', 'heart-handshake', '#2A6F74', ['Chegar 50 min antes']],
     ],
   };
 
@@ -163,17 +163,17 @@ export function buildSeed(): DB {
 
   /* ================= Tags ================= */
   const tagSpecs: [string, string, Tag['group']][] = [
-    ['Somente manhã', '#2665C9', 'disponibilidade'],
-    ['Somente noite', '#5B4CF0', 'disponibilidade'],
-    ['Líder de turno', '#0F8A61', 'perfil'],
-    ['Em treinamento', '#D9A02B', 'perfil'],
-    ['Toca de ouvido', '#C0519A', 'perfil'],
-    ['Família / casal', '#BF5824', 'logistica'],
-    ['Tem carro', '#177F86', 'logistica'],
-    ['Precisa de carona', '#82809A', 'logistica'],
-    ['Novo na equipe', '#4B7BE5', 'perfil'],
-    ['Cuidado pastoral', '#D94550', 'cuidado'],
-    ['Destaque do mês', '#A37812', 'cuidado'],
+    ['Somente manhã', '#349194', 'disponibilidade'],
+    ['Somente noite', '#0A4E50', 'disponibilidade'],
+    ['Líder de turno', '#2F7D5B', 'perfil'],
+    ['Em treinamento', '#A98F5F', 'perfil'],
+    ['Toca de ouvido', '#6C2027', 'perfil'],
+    ['Família / casal', '#51181E', 'logistica'],
+    ['Tem carro', '#2A6F74', 'logistica'],
+    ['Precisa de carona', '#6B8482', 'logistica'],
+    ['Novo na equipe', '#4F8C88', 'perfil'],
+    ['Cuidado pastoral', '#8C2F34', 'cuidado'],
+    ['Destaque do mês', '#6D5A2F', 'cuidado'],
   ];
   const tags: Tag[] = tagSpecs.map(([name, color, group], i) => ({
     id: `tag_${i}`,
@@ -669,13 +669,13 @@ export function buildSeed(): DB {
   /* ================= Formulário ================= */
   const form = {
     id: 'form_default',
-    title: 'Quero servir na Comunidade Videira',
+    title: 'Quero servir na MEPB',
     subtitle: 'Leva 2 minutinhos e o líder do seu ministério entra em contato.',
     description:
       'Que bom ter você por aqui! Preencha os dados abaixo para conhecermos você melhor e encontrarmos o lugar certo para servir.',
     welcomeMessage: 'Recebemos seu cadastro! Em até 3 dias o líder do ministério vai falar com você pelo WhatsApp.',
     published: true,
-    accent: '#4B3ED8',
+    accent: '#0A4E50',
     fields: [
       { id: 'f_name', label: 'Nome completo', type: 'text' as const, required: true },
       { id: 'f_phone', label: 'WhatsApp', type: 'phone' as const, required: true },
@@ -736,7 +736,7 @@ export function buildSeed(): DB {
       availabilitySubmittedAt: undefined,
       lgpdAcceptedAt: new Date(now.getTime() - 4 * 3600000).toISOString(),
       termAcceptedAt: undefined,
-      avatarColor: '#6D6AF0',
+      avatarColor: '#3D5C5A',
     },
     {
       ...volunteers[1],
@@ -758,7 +758,7 @@ export function buildSeed(): DB {
       availabilitySubmittedAt: undefined,
       lgpdAcceptedAt: new Date(now.getTime() - 26 * 3600000).toISOString(),
       termAcceptedAt: undefined,
-      avatarColor: '#2C9C7A',
+      avatarColor: '#4F8C88',
     },
     {
       ...volunteers[2],
@@ -780,7 +780,7 @@ export function buildSeed(): DB {
       availabilitySubmittedAt: undefined,
       lgpdAcceptedAt: new Date(now.getTime() - 50 * 3600000).toISOString(),
       termAcceptedAt: undefined,
-      avatarColor: '#D9A02B',
+      avatarColor: '#8A7550',
     },
     {
       ...volunteers[3],
@@ -802,7 +802,7 @@ export function buildSeed(): DB {
       availabilitySubmittedAt: undefined,
       lgpdAcceptedAt: new Date(now.getTime() - 72 * 3600000).toISOString(),
       termAcceptedAt: undefined,
-      avatarColor: '#E06C35',
+      avatarColor: '#6B4A3A',
     },
   ];
   pendingVols.forEach((v, i) => {
@@ -841,7 +841,7 @@ export function buildSeed(): DB {
     acceptedCount: volunteers.filter((v) => v.termAcceptedAt).length,
     body: `TERMO DE ADESÃO AO SERVIÇO VOLUNTÁRIO
 
-Pelo presente termo, o(a) voluntário(a) declara que adere, de forma livre, espontânea e não remunerada, às atividades desenvolvidas pela Igreja Comunidade Videira, nos termos da Lei nº 9.608/1998 (Lei do Voluntariado).
+Pelo presente termo, o(a) voluntário(a) declara que adere, de forma livre, espontânea e não remunerada, às atividades desenvolvidas pela MISSÃO EVANGÉLICA PENTECOSTAL DO BRASIL — MEPB, nos termos da Lei nº 9.608/1998 (Lei do Voluntariado).
 
 1. DA NATUREZA DO SERVIÇO
 O serviço voluntário é prestado sem vínculo empregatício, sem subordinação jurídica e sem contraprestação pecuniária, não gerando qualquer obrigação de natureza trabalhista, previdenciária ou afim.
@@ -856,7 +856,7 @@ O(a) voluntário(a) informará suas datas de disponibilidade até o dia 25 de ca
 A instituição compromete-se a zelar pela saúde física, emocional e espiritual do(a) voluntário(a), respeitando seus limites e oferecendo acompanhamento pastoral.
 
 5. DA LGPD
-Os dados pessoais informados são tratados conforme a Lei nº 13.709/2018 (LGPD), exclusivamente para fins de gestão do voluntariado, comunicação interna e segurança. O(a) titular poderá solicitar acesso, correção ou exclusão dos seus dados a qualquer momento pelo e-mail lgpd@comunidadevideira.org.
+Os dados pessoais informados são tratados conforme a Lei nº 13.709/2018 (LGPD), exclusivamente para fins de gestão do voluntariado, comunicação interna e segurança. O(a) titular poderá solicitar acesso, correção ou exclusão dos seus dados a qualquer momento pelo canal de privacidade informado pela secretaria da igreja.
 
 6. DO ENCERRAMENTO
 Qualquer das partes poderá encerrar a adesão a qualquer momento, mediante comunicação, sem qualquer ônus.
@@ -912,7 +912,7 @@ Declaro que li e compreendi integralmente o presente termo e concordo com seus t
     form,
     term: termDocs,
     settings: {
-      name: 'Comunidade Videira',
+      name: 'Igreja MEPB',
       city: 'Recife · PE',
       timezone: 'America/Recife',
       whatsappEnabled: true,

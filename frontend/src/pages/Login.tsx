@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, Sparkles } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { Avatar } from '../components/ui';
+import logo from '../assets/mepb-logo.png';
 
 export const Login: React.FC = () => {
   const { login, db } = useApp();
   const nav = useNavigate();
   const [email, setEmail] = useState('ana.ribeiro@email.com');
-  const [password, setPassword] = useState('voluntar2027');
+  const [password, setPassword] = useState('mepb2027');
 
   const enter = (role: 'admin' | 'leader' | 'volunteer') => {
     login(role);
@@ -16,9 +17,9 @@ export const Login: React.FC = () => {
   };
 
   const demo = [
-    { role: 'admin' as const, name: db.volunteers.find((v) => v.id === 'vol_1')?.name || '', title: 'Administradora', desc: 'Acesso total: escalas, pessoas, relatórios', color: '#4B3ED8' },
-    { role: 'leader' as const, name: db.volunteers.find((v) => v.id === 'vol_13')?.name || '', title: 'Líder de Recepção', desc: 'Gestão do ministério e aprovações', color: '#0F8A61' },
-    { role: 'volunteer' as const, name: db.volunteers.find((v) => v.id === 'vol_5')?.name || '', title: 'Voluntária', desc: 'Minha agenda, disponibilidade e trocas', color: '#E06C35' },
+    { role: 'admin' as const, name: db.volunteers.find((v) => v.id === 'vol_1')?.name || '', title: 'Administradora', desc: 'Acesso total: escalas, pessoas, relatórios', color: '#0A4E50' },
+    { role: 'leader' as const, name: db.volunteers.find((v) => v.id === 'vol_13')?.name || '', title: 'Líder de Recepção', desc: 'Gestão do ministério e aprovações', color: '#2F7D5B' },
+    { role: 'volunteer' as const, name: db.volunteers.find((v) => v.id === 'vol_5')?.name || '', title: 'Voluntária', desc: 'Minha agenda, disponibilidade e trocas', color: '#51181E' },
   ];
 
   return (
@@ -28,7 +29,7 @@ export const Login: React.FC = () => {
         style={{
           position: 'relative',
           overflow: 'hidden',
-          background: 'linear-gradient(150deg, #3A2EC0 0%, #4B3ED8 45%, #6D5BF0 100%)',
+          background: 'linear-gradient(150deg, #042120 0%, #0a4e50 48%, #2a6f74 100%)',
           color: '#fff',
           padding: '44px 52px',
           display: 'flex',
@@ -40,7 +41,7 @@ export const Login: React.FC = () => {
             position: 'absolute',
             inset: 0,
             background:
-              'radial-gradient(50% 40% at 75% 15%, rgba(255,255,255,.18), transparent 70%), radial-gradient(40% 40% at 10% 85%, rgba(244,129,75,.35), transparent 70%)',
+              'radial-gradient(50% 40% at 75% 12%, rgba(129,180,177,.28), transparent 70%), radial-gradient(40% 40% at 8% 88%, rgba(81,24,30,.42), transparent 70%)',
           }}
         />
         <Link to="/" className="row gap-8" style={{ position: 'relative', color: 'rgba(255,255,255,.9)', fontSize: 13, fontWeight: 600 }}>
@@ -48,26 +49,20 @@ export const Login: React.FC = () => {
         </Link>
 
         <div style={{ position: 'relative', marginTop: 'auto', marginBottom: 'auto', maxWidth: 460 }}>
-          <div className="row gap-8" style={{ marginBottom: 22 }}>
-            <div style={{ width: 46, height: 46, borderRadius: 14, background: 'rgba(255,255,255,.16)', display: 'grid', placeItems: 'center' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M12 3.2c-3 0-5.3 2.2-5.3 5.1 0 4.2 5.3 9.4 5.3 9.4s5.3-5.2 5.3-9.4c0-2.9-2.3-5.1-5.3-5.1Z" fill="#fff" />
-                <circle cx="12" cy="8.4" r="2.1" fill="#4B3ED8" />
-              </svg>
-            </div>
-            <div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 800, letterSpacing: '-0.03em' }}>voluntar.</div>
-              <div style={{ fontSize: 11.5, opacity: 0.72, fontWeight: 600 }}>gestão de voluntários</div>
-            </div>
+          <div style={{ background: '#fff', borderRadius: 22, padding: '16px 20px', width: 158, boxShadow: '0 20px 50px -20px rgba(0,0,0,.5)', marginBottom: 24 }}>
+            <img src={logo} alt="Missão Evangélica Pentecostal do Brasil" style={{ width: '100%', display: 'block' }} />
           </div>
-          <h1 style={{ color: '#fff', fontSize: 38, lineHeight: 1.12, letterSpacing: '-0.035em', fontWeight: 800 }}>
-            Mais que escalas.
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 12, fontWeight: 700, letterSpacing: '.16em', textTransform: 'uppercase', color: 'rgba(255,255,255,.62)' }}>
+            MEPB · Voluntários
+          </div>
+          <h1 style={{ color: '#fff', fontSize: 38, lineHeight: 1.12, letterSpacing: '-0.03em', fontWeight: 800, marginTop: 10, fontFamily: 'var(--font-serif)' }}>
+            Servir é dom.
             <br />
-            <span style={{ color: '#FFD0B5' }}>Cuidado com pessoas.</span>
+            <span style={{ color: '#e3dac5' }}>Cuidar é missão.</span>
           </h1>
           <p style={{ marginTop: 16, fontSize: 15, lineHeight: 1.6, color: 'rgba(255,255,255,.82)', maxWidth: 380 }}>
-            Descubra a disponibilidade da equipe, monte escalas em 1 clique e cuide de cada voluntário — sem planilhas e
-            sem grupos de WhatsApp caóticos.
+            A plataforma de escalas da Missão Evangélica Pentecostal do Brasil: disponibilidade da equipe, escalas em
+            1 clique e cuidado com cada voluntário.
           </p>
           <div className="col gap-12" style={{ marginTop: 28 }}>
             {[
@@ -96,7 +91,7 @@ export const Login: React.FC = () => {
           <div className="row gap-6" style={{ color: 'var(--primary)', fontWeight: 700, fontSize: 12 }}>
             <Sparkles size={14} /> Ambiente de demonstração
           </div>
-          <h2 style={{ fontSize: 27, marginTop: 10 }}>Entrar na sua igreja</h2>
+          <h2 style={{ fontSize: 27, marginTop: 10 }}>Entrar na MEPB</h2>
           <p className="sub" style={{ marginTop: 6 }}>Escolha um perfil para explorar o sistema completo.</p>
 
           <div className="col gap-8" style={{ marginTop: 24 }}>
@@ -168,9 +163,9 @@ export const Login: React.FC = () => {
           </form>
 
           <p className="sub" style={{ textAlign: 'center', marginTop: 18, fontSize: 12.5 }}>
-            Ainda não tem conta?{' '}
+            Ainda não tem cadastro?{' '}
             <Link to="/cadastro" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-              Quero servir na igreja
+              Quero servir na MEPB
             </Link>
           </p>
         </div>

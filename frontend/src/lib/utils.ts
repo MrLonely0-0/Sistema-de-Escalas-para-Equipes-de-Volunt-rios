@@ -133,18 +133,20 @@ export const initials = (name: string) =>
     .join('');
 
 const AVATAR_COLORS = [
-  '#5B4CF0',
-  '#F4814B',
-  '#17A88E',
-  '#3E8BD8',
-  '#C0519A',
-  '#D9A02B',
-  '#7A5AF8',
-  '#2C9C7A',
-  '#E06C35',
-  '#6D6AF0',
-  '#B45BC4',
-  '#1E9AA8',
+  '#0A4E50',
+  '#349194',
+  '#51181E',
+  '#2F6E68',
+  '#7A6634',
+  '#1F5F4E',
+  '#6C2027',
+  '#4F8C88',
+  '#183D33',
+  '#6B4A3A',
+  '#2A6F74',
+  '#8A7550',
+  '#3D5C5A',
+  '#5A3040',
 ];
 
 export const colorFor = (seed: string) => {

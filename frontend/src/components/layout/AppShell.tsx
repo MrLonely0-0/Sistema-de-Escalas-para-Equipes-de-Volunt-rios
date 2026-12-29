@@ -30,6 +30,7 @@ import {
 import { useApp, useLookups } from '../../lib/store';
 import { Avatar, Btn, ToastHost } from '../ui';
 import { cn, formatDate, monthLabel, monthKey, todayISO } from '../../lib/utils';
+import seal from '../../assets/mepb-seal.png';
 
 interface NavEntry {
   to: string;
@@ -161,23 +162,18 @@ export const AppShell: React.FC = () => {
       {open && (
         <div
           onClick={() => setOpen(false)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(22,20,43,.35)', zIndex: 35 }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(4, 33, 32,.35)', zIndex: 35 }}
         />
       )}
       <aside className={cn('sidebar', open && 'open')}>
         <div className="row between">
           <Link to="/app" className="brand" onClick={navClick}>
-            <div className="brand-mark">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M12 3.2c-3 0-5.3 2.2-5.3 5.1 0 4.2 5.3 9.4 5.3 9.4s5.3-5.2 5.3-9.4c0-2.9-2.3-5.1-5.3-5.1Z" fill="currentColor" opacity=".92" />
-                <circle cx="12" cy="8.4" r="2.1" fill="#4B3ED8" />
-              </svg>
+            <div className="brand-mark seal">
+              <img src={seal} alt="MEPB" />
             </div>
             <div>
-              <div className="brand-name">
-                voluntar<span>.</span>
-              </div>
-              <div className="brand-tag">gestão de voluntários</div>
+              <div className="brand-name">MEPB</div>
+              <div className="brand-tag">voluntários</div>
             </div>
           </Link>
           <button className="btn btn-ghost btn-icon btn-sm hide-desktop" onClick={() => setOpen(false)} aria-label="Fechar menu">
@@ -186,7 +182,9 @@ export const AppShell: React.FC = () => {
         </div>
 
         <button className="church-switch">
-          <span className="church-avatar">CV</span>
+          <span className="church-avatar">
+            <img src={seal} alt="" />
+          </span>
           <span className="grow" style={{ minWidth: 0 }}>
             <span className="strong truncate" style={{ fontSize: 13, display: 'block' }}>
               {db.settings.name}

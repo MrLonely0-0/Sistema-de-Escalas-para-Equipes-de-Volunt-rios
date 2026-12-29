@@ -365,7 +365,7 @@ export const FormBuilder: React.FC = () => {
           </Field>
           <Field label="Cor de destaque">
             <div className="row gap-8">
-              {['#4B3ED8', '#0F8A61', '#2665C9', '#F4814B', '#C0519A'].map((c) => (
+              {['#0A4E50', '#349194', '#4F8C88', '#51181E', '#A98F5F'].map((c) => (
                 <button
                   key={c}
                   onClick={() => setDraft({ ...draft, accent: c })}

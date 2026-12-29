@@ -164,11 +164,11 @@ export const Care: React.FC = () => {
                     size={150}
                     thickness={15}
                     segments={[
-                      { value: distribution[0], color: '#D94550' },
-                      { value: distribution[1], color: '#F4814B' },
-                      { value: distribution[2], color: '#D9A02B' },
-                      { value: distribution[3], color: '#4B3ED8' },
-                      { value: distribution[4], color: '#16976B' },
+                      { value: distribution[0], color: '#8C2F34' },
+                      { value: distribution[1], color: '#A98F5F' },
+                      { value: distribution[2], color: '#C9A24A' },
+                      { value: distribution[3], color: '#349194' },
+                      { value: distribution[4], color: '#0A4E50' },
                     ]}
                     center={
                       <div>
@@ -207,7 +207,7 @@ export const Care: React.FC = () => {
             <SectionTitle title="Meu histórico" sub="Como você se sentiu nas últimas semanas" />
             {myMood.length ? (
               <>
-                <TrendChart data={myMood.slice(-6).map((m) => m.score)} height={110} color="#4B3ED8" showGrid />
+                <TrendChart data={myMood.slice(-6).map((m) => m.score)} height={110} color="#0A4E50" showGrid />
                 <div className="col gap-8 mt-16">
                   {[...myMood].reverse().slice(0, 4).map((m) => (
                     <div className="row between" key={m.id} style={{ fontSize: 12 }}>

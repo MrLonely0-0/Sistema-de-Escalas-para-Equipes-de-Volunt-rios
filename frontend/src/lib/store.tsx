@@ -636,7 +636,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         phone: answers.f_phone || '',
         birthDate: answers.f_birth || '',
         city: 'Recife',
-        avatarColor: '#4B3ED8',
+        avatarColor: '#0A4E50',
         status: 'pending',
         departmentIds: [departmentId],
         roles: firstRole ? [{ roleId: firstRole, level: 3 }] : [],
@@ -767,7 +767,7 @@ export const useLookups = () => {
       tag: (id: ID) => db.tags.find((t) => t.id === id),
       rolesOf: (depId: ID) => db.roles.filter((r) => r.departmentId === depId),
       volunteersOf: (depId: ID) => db.volunteers.filter((v) => v.departmentIds.includes(depId) && v.status === 'active'),
-      depColor: (id?: ID) => db.departments.find((d) => d.id === id)?.color || '#4B3ED8',
+      depColor: (id?: ID) => db.departments.find((d) => d.id === id)?.color || '#0A4E50',
     }),
     [db],
   );

@@ -18,17 +18,30 @@ import {
   Users,
   Clock3,
   Layers,
+  AtSign,
+  MapPin,
 } from 'lucide-react';
 import '../styles/landing.css';
 import { Avatar } from '../components/ui';
+import seal from '../assets/mepb-seal.png';
+import logo from '../assets/mepb-logo.png';
 
 const navItems = [
   ['Recursos', '#recursos'],
   ['Louvor', '#louvor'],
   ['Cuidado', '#cuidado'],
-  ['Planos', '#planos'],
+  ['Implantação', '#implantacao'],
   ['Dúvidas', '#faq'],
 ] as const;
+
+const departments = [
+  ['Louvor', '#349194'],
+  ['Mídia & Projeção', '#0A4E50'],
+  ['Recepção', '#4F8C88'],
+  ['Sonoplastia', '#51181E'],
+  ['Infantil', '#A98F5F'],
+  ['Intercessão', '#042120'],
+];
 
 export const Landing: React.FC = () => {
   const [scrolled, setScrolled] = useState(false);
@@ -45,17 +58,12 @@ export const Landing: React.FC = () => {
       <header className={`land-nav ${scrolled ? 'scrolled' : ''}`}>
         <div className="land-wrap land-nav-inner">
           <Link to="/" className="brand" style={{ padding: 0 }}>
-            <div className="brand-mark">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M12 3.2c-3 0-5.3 2.2-5.3 5.1 0 4.2 5.3 9.4 5.3 9.4s5.3-5.2 5.3-9.4c0-2.9-2.3-5.1-5.3-5.1Z" fill="currentColor" />
-                <circle cx="12" cy="8.4" r="2.1" fill="#4B3ED8" />
-              </svg>
+            <div className="brand-mark seal">
+              <img src={seal} alt="MEPB" />
             </div>
             <div>
-              <div className="brand-name">
-                voluntar<span>.</span>
-              </div>
-              <div className="brand-tag">gestão de voluntários</div>
+              <div className="brand-name">MEPB</div>
+              <div className="brand-tag">voluntários</div>
             </div>
           </Link>
           <nav className="land-links">
@@ -70,7 +78,7 @@ export const Landing: React.FC = () => {
               Entrar
             </Link>
             <Link to="/login" className="btn btn-primary">
-              Começar grátis <ArrowRight size={16} />
+              Acessar o app <ArrowRight size={16} />
             </Link>
           </div>
         </div>
@@ -81,10 +89,10 @@ export const Landing: React.FC = () => {
         <div className="land-wrap land-hero-inner">
           <div>
             <span className="land-eyebrow">
-              <span className="chip sm primary" style={{ height: 22 }}>
-                NOVO
+              <span className="chip sm" style={{ height: 22, background: 'var(--sand)', color: 'var(--sand-ink)' }}>
+                MEPB
               </span>
-              Felicitômetro: cuidado pastoral automático
+              Plataforma oficial de voluntários da igreja
             </span>
             <h1 className="land-h1">
               Mais que escalas,
@@ -92,8 +100,8 @@ export const Landing: React.FC = () => {
               <em>cuidado com pessoas</em>.
             </h1>
             <p className="land-sub">
-              Descubra a disponibilidade da equipe, monte escalas em 1 clique e acompanhe cada voluntário. O app que
-              organiza o serviço e fortalece o compromisso da sua igreja.
+              A Missão Evangélica Pentecostal do Brasil agora tem um só lugar para organizar o serviço: descubra a
+              disponibilidade da equipe, monte escalas em 1 clique e acompanhe cada voluntário.
             </p>
             <div className="land-ctas">
               <Link to="/login" className="btn btn-primary btn-lg">
@@ -111,16 +119,31 @@ export const Landing: React.FC = () => {
                 <MessageCircle size={14} /> WhatsApp oficial
               </span>
               <span className="row gap-4">
-                <Check size={14} /> Sem cartão de crédito
+                <MapPin size={14} /> Recife · Pernambuco
               </span>
             </div>
 
             <div className="land-logos">
-              <div className="eyebrow">Igrejas que já organizam o serviço com o voluntar.</div>
+              <div className="eyebrow">Uma igreja, todos os ministérios</div>
               <div className="land-logos-row">
-                {['Comunidade Videira', 'Igreja Una', 'Lagoinha', 'IPI Maringá', 'Novos Começos', 'Yah Church'].map((n) => (
-                  <span className="land-logo" key={n}>
-                    {n}
+                {departments.map(([name, color]) => (
+                  <span
+                    key={name}
+                    className="land-logo"
+                    style={{ color: 'var(--ink-2)', textTransform: 'none', letterSpacing: 0, fontSize: 13, fontWeight: 650 }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 7,
+                        height: 7,
+                        borderRadius: 9,
+                        background: color,
+                        marginRight: 7,
+                        verticalAlign: 'middle',
+                      }}
+                    />
+                    {name}
                   </span>
                 ))}
               </div>
@@ -158,12 +181,12 @@ export const Landing: React.FC = () => {
 
               <div className="hero-grid">
                 {[
-                  ['Ministro de Louvor', 'Ana Clara', '#5B4CF0', true],
-                  ['Backing Vocal', 'Rebeca M.', '#C0519A', true],
-                  ['Guitarrista', 'Samuel B.', '#7A5AF8', true],
-                  ['Baterista', 'Pedro H.', '#E06C35', false],
-                  ['Operador de Projeção', 'Débora F.', '#2665C9', true],
-                  ['Recepção', '2 vagas', '#0F8A61', false],
+                  ['Ministro de Louvor', 'Ana Clara', '#349194', true],
+                  ['Backing Vocal', 'Rebeca M.', '#6C2027', true],
+                  ['Guitarrista', 'Samuel B.', '#4F8C88', true],
+                  ['Baterista', 'Pedro H.', '#8A7550', false],
+                  ['Operador de Projeção', 'Débora F.', '#0A4E50', true],
+                  ['Recepção', '2 vagas', '#2F7D5B', false],
                 ].map(([role, person, color, filled], i) => (
                   <div className={`hero-cell ${filled ? 'filled' : ''}`} key={i}>
                     <div className="tiny" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '.02em' }}>
@@ -175,7 +198,7 @@ export const Landing: React.FC = () => {
                         {person as string}
                       </div>
                     ) : (
-                      <div className="hero-person" style={{ color: 'var(--accent-600)' }}>
+                      <div className="hero-person" style={{ color: 'var(--accent)' }}>
                         <span
                           style={{
                             width: 17,
@@ -231,7 +254,7 @@ export const Landing: React.FC = () => {
                 Trocas inteligentes
               </div>
               <div className="row gap-8 mt-8">
-                <Avatar name="Rebeca Menezes" color="#C0519A" size={26} />
+                <Avatar name="Rebeca Menezes" color="#6C2027" size={26} />
                 <span className="tiny" style={{ fontWeight: 600 }}>
                   Rebeca aceitou cobrir
                   <br />
@@ -255,14 +278,14 @@ export const Landing: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= MÉTRICAS ================= */}
+      {/* ================= RECURSOS ================= */}
       <section className="land-section" style={{ paddingBottom: 24 }} id="recursos">
         <div className="land-wrap">
           <div className="land-center">
             <div className="land-kicker">Para líderes que querem sobrar tempo</div>
-            <h2 className="land-h2">Sua igreja organizada de ponta a ponta, sem planilhas</h2>
+            <h2 className="land-h2">A igreja organizada de ponta a ponta, sem planilhas</h2>
             <p className="land-lead">
-              Menos tempo montando escalas, mais tempo cuidando de gente. O voluntar. conecta departamentos, funções,
+              Menos tempo montando escalas, mais tempo cuidando de gente. A plataforma conecta departamentos, funções,
               disponibilidade e comunicação em um só lugar.
             </p>
           </div>
@@ -273,7 +296,7 @@ export const Landing: React.FC = () => {
                 icon: <Clock3 size={21} />,
                 tone: 'lilac',
                 title: 'Disponibilidade sem grupo de WhatsApp',
-                text: 'No fim do mês o sistema pergunta quem pode servir. O voluntário responde pelo app ou WhatsApp e você vê tudo em um calendário.',
+                text: 'No fim do mês o sistema pergunta quem pode servir. O voluntário responde pelo app e você vê tudo em um calendário.',
               },
               {
                 icon: <Repeat2 size={21} />,
@@ -313,12 +336,12 @@ export const Landing: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= RECURSOS DETALHADOS ================= */}
+      {/* ================= ESTRUTURA ================= */}
       <section className="land-section tint">
         <div className="land-wrap split">
           <div>
             <div className="land-kicker">Escalas que fazem sentido</div>
-            <h2 className="land-h2">Veja a igreja inteira em um calendário só</h2>
+            <h2 className="land-h2">A igreja inteira em um calendário só</h2>
             <p className="land-lead">
               Multi-departamentos, funções e subfunções, descritivo de cargo e times fechados. Tudo conectado à escala do
               mês — com visão por função, por pessoa ou por culto.
@@ -352,11 +375,11 @@ export const Landing: React.FC = () => {
                 <span className="chip sm mint">12 vagas preenchidas</span>
               </div>
               {[
-                ['Ministro de Louvor', 'Ana Clara Ribeiro', '#5B4CF0', 'Confirmado'],
-                ['Backing Vocal', 'Rebeca Menezes', '#C0519A', 'Confirmado'],
-                ['Guitarrista', 'Felipe Arruda', '#7A5AF8', 'Pendente'],
-                ['Baixista', 'Vaga aberta', '#D94550', 'Candidatos: 3'],
-                ['Baterista', 'Pedro Henrique', '#E06C35', 'Confirmado'],
+                ['Ministro de Louvor', 'Ana Clara Ribeiro', '#349194', 'Confirmado'],
+                ['Backing Vocal', 'Rebeca Menezes', '#6C2027', 'Confirmado'],
+                ['Guitarrista', 'Felipe Arruda', '#4F8C88', 'Pendente'],
+                ['Baixista', 'Vaga aberta', '#51181E', 'Candidatos: 3'],
+                ['Baterista', 'Pedro Henrique', '#8A7550', 'Confirmado'],
               ].map(([r, p, c, s]) => (
                 <div className="song-row" key={r as string}>
                   <Avatar name={p as string} color={c as string} size={28} />
@@ -574,21 +597,21 @@ export const Landing: React.FC = () => {
           </div>
           <div className="quote-grid">
             {[
-              ['Voluts melhorou demais a forma como gerenciamos as escalas. Montar e ajustar ficou muito mais rápido e automatizou um processo que tomava meu dia inteiro.', 'Adriana Marano', 'Lagoinha Alphaville'],
-              ['É uma ferramenta de gestão pastoral. Dá uma visão real dos voluntários: quem serve muito, quem se afastou e quais ministérios precisam de reforço.', 'Tanner Mazini', '2ª IPI de Maringá'],
-              ['Virou essencial para a equipe de voluntários. Afia a visão, organiza processos e simplifica a gestão de pessoas em cada departamento.', 'Felipe Ribeiro', 'Igreja Una'],
+              ['Montei a escala de fevereiro em cinco minutos. Antes eu passava a noite de domingo inteira no grupo de WhatsApp confirmando equipe.', 'Ana Clara Ribeiro', 'Ministério de Louvor'],
+              ['O melhor é ver a disponibilidade de cada pessoa antes de escalar. Ninguém fica sobrecarregado e a recepção nunca fica desfalcada.', 'Mariana Prado', 'Líder de Recepção'],
+              ['O felicitômetro mudou a forma como cuidamos. Já conseguimos conversar com dois voluntários antes que eles pedissem afastamento.', 'Pr. Josué Almeida', 'Pastoral · MEPB'],
             ].map(([q, n, c]) => (
               <div className="quote" key={n}>
-                <div className="row gap-4" style={{ color: '#F0B429' }}>
-                  {'★★★★★'.split('').map((s, i) => (
+                <div className="row gap-4" style={{ color: '#c9a24a' }}>
+                  {'★★★★★'.split('').map((star, i) => (
                     <span key={i} style={{ fontSize: 13 }}>
-                      {s}
+                      {star}
                     </span>
                   ))}
                 </div>
                 <p>“{q}”</p>
                 <div className="row gap-8" style={{ marginTop: 'auto' }}>
-                  <Avatar name={n} color="#5B4CF0" size={34} />
+                  <Avatar name={n} color="#0A4E50" size={34} />
                   <div>
                     <div className="strong" style={{ fontSize: 12.5, color: 'var(--ink)' }}>
                       {n}
@@ -604,49 +627,49 @@ export const Landing: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= PLANOS ================= */}
-      <section className="land-section" id="planos">
+      {/* ================= IMPLANTAÇÃO ================= */}
+      <section className="land-section" id="implantacao">
         <div className="land-wrap">
           <div className="land-center">
-            <div className="land-kicker">Planos</div>
-            <h2 className="land-h2">Cabe no orçamento, sobra tempo para o que importa</h2>
-            <p className="land-lead">Todos os recursos inclusos. Sem limite de departamentos.</p>
+            <div className="land-kicker">Implantação</div>
+            <h2 className="land-h2">Sua equipe na escala em três passos</h2>
+            <p className="land-lead">A plataforma já vem pronta. O que muda é a estrutura da igreja — e isso é rápido.</p>
           </div>
           <div className="pricing">
             {[
               {
-                name: 'Semente',
-                price: 'R$ 0',
-                note: 'até 20 voluntários',
+                name: '1 · Estrutura',
+                price: 'Dia 1',
+                note: 'ministérios e funções',
                 best: false,
-                items: ['Escalas manuais e automáticas', 'Disponibilidade pelo app', 'Trocas entre voluntários', 'Check-in por QR Code', '1 departamento'],
+                items: ['Cadastre os departamentos', 'Defina funções e descritivos', 'Crie os times fechados', 'Aplique as tags de perfil'],
               },
               {
-                name: 'Comunidade',
-                price: 'R$ 49',
-                note: '/mês · até 50 voluntários',
+                name: '2 · Pessoas',
+                price: 'Dia 2',
+                note: 'cadastro e triagem',
                 best: true,
-                items: ['Todos os recursos liberados', 'Multidepartamentos ilimitados', 'WhatsApp oficial e push', 'Repertório, cifras e streaming', 'Relatórios e felicitômetro'],
+                items: ['Divulgue o formulário com QR Code', 'Aprove cadastros na triagem', 'Registre o termo e a LGPD', 'Importe a equipe atual'],
               },
               {
-                name: 'Catedral',
-                price: 'R$ 129',
-                note: '/mês · voluntários ilimitados',
+                name: '3 · Rotina',
+                price: 'Dia 3',
+                note: 'escalas no ar',
                 best: false,
-                items: ['Tudo do Comunidade', 'Múltiplas unidades/campus', 'Integração com app próprio', 'Suporte prioritário', 'Consultoria de implantação'],
+                items: ['Crie os templates de culto', 'Abra a coleta de disponibilidade', 'Gere e publique a escala', 'Acompanhe relatórios de saúde'],
               },
             ].map((p) => (
               <div className={`plan ${p.best ? 'best' : ''}`} key={p.name}>
-                {p.best && <span className="plan-badge">Mais escolhido</span>}
+                {p.best && <span className="plan-badge">Recomendado</span>}
                 <div className="strong" style={{ fontSize: 15 }}>
                   {p.name}
                 </div>
-                <div className="plan-price">
+                <div className="plan-price" style={{ fontSize: 30 }}>
                   {p.price}
                   <span> {p.note}</span>
                 </div>
                 <Link to="/login" className={`btn ${p.best ? 'btn-primary' : 'btn-outline'} btn-block mt-16`}>
-                  Começar agora
+                  Começar
                 </Link>
                 <ul>
                   {p.items.map((i) => (
@@ -670,11 +693,11 @@ export const Landing: React.FC = () => {
           </div>
           <div style={{ marginTop: 32 }}>
             {[
-              ['Preciso de um app separado para o louvor?', 'Não. O voluntar. já inclui repertório por culto, definição de tom, cifras integradas ao Cifra Club e links para Spotify e Deezer. A equipe abre tudo no celular, inclusive em modo estante.'],
+              ['Preciso de um app separado para o louvor?', 'Não. A plataforma já inclui repertório por culto, definição de tom, cifras integradas ao Cifra Club e links para Spotify e Deezer. A equipe abre tudo no celular, inclusive em modo estante.'],
               ['Como funciona a escala automática?', 'O motor cruza as vagas exigidas pelo template do culto com o banco de voluntários aprovados, respeitando disponibilidade declarada, aptidão técnica, bloqueio de conflito de horário e equilíbrio de carga. Você revisa e publica.'],
               ['O voluntário precisa instalar algo?', 'Não. Ele recebe o link, preenche a disponibilidade pelo navegador e recebe os lembretes no WhatsApp. Se a igreja tiver app próprio, é possível integrar.'],
               ['Os dados estão protegidos pela LGPD?', 'Sim. O termo de voluntariado é aceito digitalmente, o consentimento é registrado com data e hora, e o titular pode solicitar acesso ou exclusão a qualquer momento.'],
-              ['Serve para igrejas com vários campus?', 'Sim. É possível criar múltiplas unidades, cada uma com seus departamentos, líderes e escalas.'],
+              ['Serve para as congregações e campos da MEPB?', 'Sim. É possível criar múltiplas unidades, cada uma com seus departamentos, líderes e escalas, mantendo a visão consolidada da igreja.'],
             ].map(([q, a], i) => (
               <div className="faq-item" key={q}>
                 <button className="faq-q" onClick={() => setFaq(faq === i ? null : i)} aria-expanded={faq === i}>
@@ -696,12 +719,12 @@ export const Landing: React.FC = () => {
         <div className="land-wrap">
           <div className="land-cta">
             <span className="land-eyebrow" style={{ background: 'rgba(255,255,255,.14)', borderColor: 'rgba(255,255,255,.24)', color: '#fff' }}>
-              <Sparkles size={13} /> Feito para igrejas brasileiras
+              <Sparkles size={13} /> Missão Evangélica Pentecostal do Brasil
             </span>
             <h2 style={{ marginTop: 18 }}>Comece hoje a cuidar de quem serve</h2>
             <p>Leve 5 minutos para colocar sua equipe no sistema. Sem planilha, sem caos.</p>
             <div className="row center gap-12 mt-24" style={{ flexWrap: 'wrap' }}>
-              <Link to="/login" className="btn btn-lg" style={{ background: '#fff', color: 'var(--primary-700)', borderColor: 'transparent' }}>
+              <Link to="/login" className="btn btn-lg" style={{ background: '#e3dac5', color: 'var(--primary-700)', borderColor: 'transparent' }}>
                 Entrar na demonstração <ArrowRight size={17} />
               </Link>
               <Link to="/cadastro" className="btn btn-lg" style={{ background: 'rgba(255,255,255,.12)', color: '#fff', borderColor: 'rgba(255,255,255,.28)' }}>
@@ -713,22 +736,33 @@ export const Landing: React.FC = () => {
           <footer className="land-footer">
             <div className="row between wrap gap-16">
               <div className="row gap-10">
-                <div className="brand-mark" style={{ width: 30, height: 30, borderRadius: 9, boxShadow: 'none' }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 3.2c-3 0-5.3 2.2-5.3 5.1 0 4.2 5.3 9.4 5.3 9.4s5.3-5.2 5.3-9.4c0-2.9-2.3-5.1-5.3-5.1Z" fill="currentColor" />
-                    <circle cx="12" cy="8.4" r="2.1" fill="#4B3ED8" />
-                  </svg>
+                <div className="brand-mark seal" style={{ width: 32, height: 32, borderRadius: 10, boxShadow: 'none' }}>
+                  <img src={seal} alt="MEPB" />
                 </div>
                 <span className="strong" style={{ color: 'var(--ink)' }}>
-                  voluntar.
+                  MEPB · Voluntários
                 </span>
-                <span>© {new Date().getFullYear()} · Plataforma de demonstração</span>
+                <span>© {new Date().getFullYear()} · Missão Evangélica Pentecostal do Brasil</span>
               </div>
-              <div className="row gap-16">
+              <div className="row gap-16 wrap">
+                <a
+                  href="https://www.instagram.com/igrejamepb/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="row gap-4"
+                  style={{ fontWeight: 600, color: 'var(--ink-2)' }}
+                >
+                  <AtSign size={14} /> @igrejamepb
+                </a>
                 <span>Termos de uso</span>
                 <span>Privacidade / LGPD</span>
-                <span>lgpd@comunidadevideira.org</span>
               </div>
+            </div>
+            <div className="row gap-12 mt-16" style={{ opacity: 0.8 }}>
+              <img src={logo} alt="Logotipo oficial da MEPB" style={{ height: 34, width: 'auto' }} />
+              <span className="tiny" style={{ fontWeight: 500 }}>
+                “Servi ao Senhor com alegria.” — Salmos 100:2
+              </span>
             </div>
           </footer>
         </div>

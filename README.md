@@ -1,11 +1,14 @@
-# voluntar. — Gestão de escalas e cuidado com voluntários
+# MEPB · Voluntários — Gestão de escalas e cuidado com quem serve
 
 > Mais que escalas, cuidado com pessoas.
 
-Redesign completo do **Sistema de Escalas para Equipes de Voluntários**, reconstruído do zero para se aproximar da
-experiência do [Voluts](https://voluts.com.br/): interface leve, pastel e mobile-first, com todos os módulos de gestão
+Redesign completo do **Sistema de Escalas para Equipes de Voluntários**, reconstruído do zero para a
+**Missão Evangélica Pentecostal do Brasil (MEPB)**, usando a experiência do [Voluts](https://voluts.com.br/) como
+referência de estrutura: interface leve, mobile-first e na identidade visual da igreja, com todos os módulos de gestão
 de voluntariado — departamentos, triagem, templates de culto, escala automática, trocas inteligentes, check-in por
 QR Code, repertório integrado, gamificação e cuidado pastoral.
+
+> Instagram da igreja: [@igrejamepb](https://www.instagram.com/igrejamepb/)
 
 ---
 
@@ -17,7 +20,8 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-A tela inicial é uma **landing page** no estilo SaaS (hero, recursos, planos, FAQ) e leva ao app em `/login`.
+A tela inicial é uma **landing page institucional da MEPB** (hero, recursos, louvor, cuidado, implantação, FAQ) e leva
+ao app em `/login`.
 
 No login há três perfis de demonstração — basta clicar para entrar:
 
@@ -27,7 +31,7 @@ No login há três perfis de demonstração — basta clicar para entrar:
 | Líder de ministério | Mariana Prado | Escalas, pessoas e aprovações do ministério |
 | Voluntário | Rebeca Menezes | Minha agenda, disponibilidade, trocas, cuidado |
 
-Os dados são **persistidos no navegador** (`localStorage`) com uma igreja fictícia rica (Comunidade Videira, Recife),
+Os dados são **persistidos no navegador** (`localStorage`) com dados de demonstração da igreja (MEPB, Recife),
 incluindo cultos passados, futuros, escalas, disponibilidade, trocas, repertório, humor e cadastros pendentes.
 Em *Configurações → Dados* é possível restaurar a demonstração.
 
@@ -83,9 +87,13 @@ Em *Configurações → Dados* é possível restaurar a demonstração.
 
 ## 🎨 Design system
 
-- **Paleta**: índigo `#4B3ED8` como primária, laranja `#F4814B` como CTA, fundo lilás-claro `#F5F4FA` e pastéis
-  (menta, lilás, pêssego, céu, dourado, rosa, teal) para chips, ícones e gráficos.
-- **Tipografia**: Plus Jakarta Sans (títulos) + Inter (texto), com fallback de sistema.
+- **Paleta oficial da MEPB**: verde-petróleo `#042120` e `#0a4e50` (primárias), `#349194` e `#81b4b1` (selo e apoios),
+  areia `#e3dac5`, vinho `#51181e` (acento) e `#f2f2f2`. Página em `#f4f2ed`, linhas em `#e7e3d9`. Tons pastéis
+  derivados da própria paleta para chips, ícones e gráficos.
+- **Tipografia**: Plus Jakarta Sans (títulos), Inter (texto) e **Lora** (títulos editoriais em serifa), com fallback de
+  sistema.
+- **Marca**: selo e logotipo oficiais da MEPB em `frontend/src/assets` e `frontend/public` (favicon, apple-touch-icon e
+  imagem de compartilhamento).
 - **Componentes**: cards arredondados (24px), botões pill, sombras suaves, modais/drawers, tabs, tabelas densas,
   gráficos SVG próprios (linha, barras, donut, ranking) — sem dependências pesadas de UI.
 - **Responsivo**: sidebar fixa no desktop, drawer + bottom navigation no mobile, tabelas com scroll horizontal e

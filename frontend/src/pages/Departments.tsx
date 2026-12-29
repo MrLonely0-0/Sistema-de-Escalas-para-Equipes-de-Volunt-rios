@@ -28,7 +28,7 @@ export const Departments: React.FC = () => {
         name: '',
         description: '',
         requirements: [],
-        color: dep?.color || '#4B3ED8',
+        color: dep?.color || '#0A4E50',
         active: true,
         parentId: null,
       });
@@ -291,7 +291,7 @@ export const Departments: React.FC = () => {
             </Field>
             <Field label="Cor">
               <div className="row gap-8 wrap">
-                {['#5B4CF0', '#2665C9', '#0F8A61', '#BF5824', '#A37812', '#177F86', '#C0519A', '#D94550'].map((c) => (
+                {['#0A4E50', '#349194', '#4F8C88', '#2F7D5B', '#51181E', '#6C2027', '#A98F5F', '#042120'].map((c) => (
                   <button
                     key={c}
                     onClick={() => setDepDraft({ ...depDraft, color: c })}
@@ -395,7 +395,7 @@ export const Departments: React.FC = () => {
             </Field>
             <Field label="Cor">
               <div className="row gap-8 wrap">
-                {['#5B4CF0', '#7A5AF8', '#C0519A', '#2665C9', '#0F8A61', '#F4814B', '#D9A02B', '#177F86'].map((c) => (
+                {['#0A4E50', '#349194', '#4F8C88', '#2A6F74', '#2F6E68', '#51181E', '#A98F5F', '#6D5A2F'].map((c) => (
                   <button
                     key={c}
                     onClick={() => setRoleDraft({ ...roleDraft, color: c })}

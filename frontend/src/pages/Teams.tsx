@@ -40,7 +40,7 @@ export const Teams: React.FC = () => {
             Novo time
           </Btn>
         ) : (
-          <Btn variant="primary" icon={<Plus size={16} />} onClick={() => setTagDraft({ id: uid('tag'), name: '', color: '#4B3ED8', group: 'perfil' })}>
+          <Btn variant="primary" icon={<Plus size={16} />} onClick={() => setTagDraft({ id: uid('tag'), name: '', color: '#349194', group: 'perfil' })}>
             Nova tag
           </Btn>
         ))}
@@ -291,7 +291,7 @@ export const Teams: React.FC = () => {
             </Field>
             <Field label="Cor">
               <div className="row gap-8 wrap">
-                {['#4B3ED8', '#0F8A61', '#2665C9', '#F4814B', '#C0519A', '#D9A02B', '#D94550', '#177F86'].map((c) => (
+                {['#0A4E50', '#349194', '#4F8C88', '#51181E', '#8C4A50', '#A98F5F', '#6C2027', '#2A6F74'].map((c) => (
                   <button
                     key={c}
                     onClick={() => setTagDraft({ ...tagDraft, color: c })}

@@ -539,7 +539,7 @@ export const EventDetail: React.FC = () => {
                 {[
                   ['Spotify', '#1DB954', 'Referência oficial das faixas'],
                   ['Deezer', '#A238FF', 'Player alternativo'],
-                  ['Cifra Club', '#F4814B', 'Cifra e letra sincronizadas'],
+                  ['Cifra Club', '#C9752F', 'Cifra e letra sincronizadas'],
                   ['Holyrics', '#2665C9', 'Projeção automática'],
                 ].map(([n, c, d]) => (
                   <div className="row gap-10" key={n}>

@@ -1,5 +1,5 @@
 /* =========================================================
-   Modelo de domínio — voluntar.
+   Modelo de domínio — MEPB · Voluntários.
    ========================================================= */
 
 export type ID = string;
