@@ -437,21 +437,43 @@ app.use((err, _req, res, _next) => {
  * Traduz o erro técnico em algo acionável (aparece em /health e nos logs).
  */
 const diagnose = (err) => {
-  const raw = String(err?.message ?? err);
-  const cause = String(err?.cause?.code ?? err?.cause?.message ?? '');
-  const text = `${raw} ${cause}`.toLowerCase();
+  // o undici embrulha o DNS em AggregateError — junta tudo para poder casar o motivo
+  // supabase-js devolve um objeto simples { message, details, hint, code } —
+  // o DNS real vem em `details`, não em `cause`
+  const parts = [String(err?.message ?? err), String(err?.details ?? ''), String(err?.hint ?? '')];
+  const collect = (e, depth = 0) => {
+    if (!e || depth > 2) return;
+    if (e.code) parts.push(String(e.code));
+    if (e.message) parts.push(String(e.message));
+    if (e.details) parts.push(String(e.details));
+    if (e.hint) parts.push(String(e.hint));
+    if (Array.isArray(e.errors)) e.errors.forEach((inner) => collect(inner, depth + 1));
+    if (e.cause) collect(e.cause, depth + 1);
+  };
+  collect(err?.cause);
+  collect(err);
+
+  const text = parts.join(' ').toLowerCase();
+  const raw = parts[0];
+  const code = parts.find((p) => /^(E[A-Z_]+|ENOTFOUND|EAI_AGAIN)$/.test(p)) ?? '';
 
   if (text.includes('enotfound') || text.includes('eai_again')) {
-    return { lastError: `${raw} · ${cause}`, hint: 'O host do Supabase não existe. Confira SUPABASE_URL (copie o Project URL inteiro).' };
+    return {
+      lastError: `${raw} · ${code || 'ENOTFOUND'}`,
+      hint: `O endereço "${new URL(SUPABASE_URL).host}" não existe no DNS. Copie o Project URL de novo no Supabase (Connect → Project URL) — um caractere errado basta.`,
+    };
   }
   if (text.includes('igreja com slug')) {
     return { lastError: raw, hint: 'A igreja não existe no banco: rode o 01-supabase-setup.sql no SQL Editor ou confira CHURCH_SLUG.' };
   }
-  if (text.includes('401') || text.includes('invalid api key') || text.includes('jwt')) {
+  if (text.includes('invalid api key') || text.includes('401') || text.includes('jwt')) {
     return { lastError: raw, hint: 'Chave recusada pelo Supabase: confira SUPABASE_SERVICE_ROLE_KEY (a secret nova, não a publishable).' };
   }
-  if (text.includes('fetch failed') || text.includes('econnrefused') || text.includes('timeout')) {
-    return { lastError: `${raw}${cause ? ` · ${cause}` : ''}`, hint: 'Não foi possível falar com o Supabase. Verifique SUPABASE_URL e se o projeto não está pausado.' };
+  if (text.includes('fetch failed') || text.includes('econnrefused') || text.includes('timeout') || text.includes('econnreset')) {
+    return {
+      lastError: `${raw}${code ? ` · ${code}` : ''}`,
+      hint: 'Não foi possível falar com o Supabase. Verifique SUPABASE_URL e se o projeto não está pausado (Settings → General).',
+    };
   }
   return { lastError: raw, hint: 'Veja os logs do serviço no Render para o detalhe completo.' };
 };
