@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/favicon.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/favicon-96.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f2ed" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#071a1a" />
+    <meta
+      name="description"
+      content="MEPB · Voluntários — escalas, disponibilidade e cuidado com quem serve na Missão Evangélica Pentecostal do Brasil. Escalas automáticas, trocas, check-in por QR Code e repertório integrado."
+    />
+    <title>MEPB · Voluntários — escalas e cuidado com quem serve</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MEPB · Voluntários" />
+    <meta property="og:title" content="MEPB · Voluntários" />
+    <meta property="og:description" content="Escalas, disponibilidade e cuidado com quem serve." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Lora:ital,wght@0,500;0,600;0,700;1,500&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/assets/index-Chu3GFTf.js"></script>
+    <link rel="modulepreload" crossorigin href="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/assets/supabase-BrwMJy2c.js">
+    <link rel="stylesheet" crossorigin href="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/assets/index-DbWY3PcH.css">
+  </head>
+  <body>
+    <script>
+      // aplica o tema salvo antes do primeiro paint (evita flash branco no modo escuro)
+      try {
+        var saved = localStorage.getItem('mepb.theme');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
+    <div id="root"></div>
+    <!-- ambiente em tempo de execução (sobrescrito pelo container no Render) -->
+    <script src="/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/env.js"></script>
+  </body>
+</html>
