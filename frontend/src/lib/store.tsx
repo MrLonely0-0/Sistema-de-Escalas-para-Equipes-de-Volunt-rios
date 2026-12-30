@@ -367,13 +367,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         versionRef.current = data;
         return;
       }
-      // conflito: outra pessoa salvou antes — pega a versão mais nova
+      // conflito: outra pessoa salvou antes — pega a versão mais nova e avisa,
+      // porque a alteração local (ex.: o WhatsApp do perfil) pode ter sido perdida
       try {
         const fresh = await fetchChurchState(churchId);
         applyRemote(fresh.state, fresh.version);
         setCloudError(undefined);
+        notify('Outra pessoa salvou no sistema agora. Recarreguei os dados — confira se sua última alteração ficou salva.', 'danger');
       } catch (err) {
         setCloudError(err instanceof Error ? err.message : String(err));
+        notify('Não consegui salvar: outra pessoa estava editando. Tente de novo.', 'danger');
       }
     }, 700);
   }, [db, applyRemote, churchId, cloudReady, fetchChurchState, session]);

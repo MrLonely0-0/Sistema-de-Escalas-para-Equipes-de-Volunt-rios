@@ -14,6 +14,22 @@ export interface WhatsAppStatus {
   queue: { pending: number; processing: number; sent: number; failed: number; cancelled: number } | null;
 }
 
+export interface BroadcastRecipient {
+  name: string;
+  phone: string;
+  volunteerId?: string;
+}
+
+export interface BroadcastResult {
+  ok: boolean;
+  /** mensagens que entraram na fila agora */
+  queued: number;
+  /** já tinham recebido esta campanha (dedupe) e foram ignoradas */
+  skipped: number;
+  invalid: { phone: string; name: string; reason: string }[];
+  connected: boolean;
+}
+
 export const whatsappServiceEnabled = Boolean(WHATSAPP_SERVICE_URL);
 
 const base = WHATSAPP_SERVICE_URL.replace(/\/+$/, '');
@@ -29,10 +45,17 @@ const authHeader = async () => {
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   if (!base) throw new Error('Integração de WhatsApp não configurada.');
   const headers = await authHeader();
-  const res = await fetch(`${base}${path}`, {
-    ...init,
-    headers: { ...headers, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { ...headers, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    });
+  } catch {
+    // no Render gratuito o serviço dorme depois de ~15 min: a primeira chamada
+    // acorda ele e pode estourar antes da resposta
+    throw new Error('Não consegui falar com o serviço de WhatsApp. Ele pode estar acordando — tente de novo em 30 segundos.');
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string })?.error || `Falha (${res.status})`);
   return body as T;
@@ -54,3 +77,19 @@ export const testWhatsApp = (phone: string) =>
 
 export const runWhatsAppNow = () =>
   request<{ sent?: number; skipped?: number; reason?: string }>('/run', { method: 'POST' });
+
+/**
+ * Envio em massa (boas-vindas, pedido de disponibilidade, comunicado).
+ * O serviço grava cada mensagem na fila e envia aos poucos (4–9 s entre uma e
+ * outra), então a resposta é "quantas entraram na fila", não "quantas saíram".
+ * `dedupePrefix` evita mandar a mesma campanha duas vezes para a mesma pessoa.
+ */
+export const broadcastWhatsApp = (payload: {
+  text: string;
+  recipients: BroadcastRecipient[];
+  dedupePrefix?: string;
+}) =>
+  request<BroadcastResult>('/broadcast', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });

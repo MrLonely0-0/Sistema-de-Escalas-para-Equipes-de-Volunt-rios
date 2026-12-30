@@ -98,3 +98,99 @@ export const messageApproval = (request: { name: string }, settings?: ChurchSett
 
 export const messageGeneric = (name: string, body: string, settings?: ChurchSettings): string =>
   [`Olá, ${name.split(' ')[0]}!`, '', body, signature(settings)].join('\n');
+
+/* =========================================================
+   Mensagens em massa (aba WhatsApp)
+   ---------------------------------------------------------
+   O texto é montado aqui, com marcadores, e enviado para o
+   serviço em `whatsapp/`. Ele troca {nome}/{igreja}/{link} por
+   pessoa e enfileira — quem envia é o worker, com intervalo
+   aleatório de 4–9 s entre mensagens (evita bloqueio).
+   ========================================================= */
+
+/** URL pública do app (usada nos links das mensagens) */
+export const appBaseUrl = (): string => (typeof window === 'undefined' ? '' : window.location.origin);
+
+/**
+ * Troca os marcadores pelos dados de quem recebe.
+ * Marcadores: {nome} (primeiro nome), {nome_completo}, {igreja}, {link}.
+ */
+export const renderMessage = (
+  text: string,
+  vars: { name?: string; churchName?: string; appUrl?: string } = {},
+): string => {
+  const full = (vars.name ?? '').trim();
+  const first = full.split(/\s+/)[0] || 'amigo(a)';
+  return String(text ?? '')
+    .replace(/\{nome_completo\}/gi, full)
+    .replace(/\{nome\}/gi, first)
+    .replace(/\{igreja\}/gi, (vars.churchName ?? '').trim() || 'nossa igreja')
+    .replace(/\{link\}/gi, (vars.appUrl ?? appBaseUrl()).replace(/\/+$/, ''));
+};
+
+export type MessageTemplateId = 'welcome' | 'availability' | 'announcement';
+
+export interface MessageTemplate {
+  id: MessageTemplateId;
+  /** rótulo do botão na aba WhatsApp */
+  label: string;
+  description: string;
+  text: (opts: { churchName: string; appUrl: string; signature?: string }) => string;
+}
+
+const closing = (signature?: string) => (signature ? `\n\n_${signature}_` : '');
+
+export const MESSAGE_TEMPLATES: MessageTemplate[] = [
+  {
+    id: 'welcome',
+    label: 'Boas-vindas',
+    description: 'Primeiro contato com quem acabou de entrar na equipe',
+    text: ({ churchName, appUrl, signature }) =>
+      [
+        '*Bem-vindo(a) à equipe, {nome}!* 🎉',
+        '',
+        `Que alegria ter você servindo com a gente na ${churchName}. A partir de agora o app do time é o seu canal para tudo:`,
+        '',
+        '1️⃣ *Minha agenda* — veja quando e onde você serve',
+        '2️⃣ *Disponibilidade* — marque os dias em que pode servir',
+        '3️⃣ *Trocas* — se não puder comparecer, avise a liderança pelo app',
+        '',
+        `👉 *Abra o app e faça seu primeiro acesso:* ${appUrl}`,
+        'Seu login é este WhatsApp e o e-mail que você cadastrou. Qualquer dúvida, é só responder aqui.',
+        '',
+        '_Que Deus te abençoe!_',
+      ].join('\n') + closing(signature),
+  },
+  {
+    id: 'availability',
+    label: 'Pedir disponibilidade',
+    description: 'Lembrete para a equipe marcar os dias do mês',
+    text: ({ churchName, appUrl, signature }) =>
+      [
+        'Olá, {nome}! 🙏',
+        '',
+        'Estamos montando a escala do próximo mês e contamos com você.',
+        '',
+        `👉 *Marque sua disponibilidade:* ${appUrl}/app/disponibilidade`,
+        'São 2 minutinhos: escolha os dias em que pode servir e pronto.',
+        '',
+        `_Equipe ${churchName}_`,
+      ].join('\n') + closing(signature),
+  },
+  {
+    id: 'announcement',
+    label: 'Comunicado',
+    description: 'Aviso livre para o grupo que você escolher',
+    text: ({ churchName, signature }) =>
+      [
+        'Olá, {nome}! 📣',
+        '',
+        'Escreva aqui o aviso que a equipe precisa receber.',
+        '',
+        `_Equipe ${churchName}_`,
+      ].join('\n') + closing(signature),
+  },
+];
+
+export const templateById = (id: MessageTemplateId): MessageTemplate =>
+  MESSAGE_TEMPLATES.find((t) => t.id === id) ?? MESSAGE_TEMPLATES[0];

@@ -26,6 +26,7 @@ const Care = React.lazy(() => import('./pages/Care').then((m) => ({ default: m.C
 const Reports = React.lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })));
 const Birthdays = React.lazy(() => import('./pages/Birthdays').then((m) => ({ default: m.Birthdays })));
 const Settings = React.lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const WhatsApp = React.lazy(() => import('./pages/WhatsApp').then((m) => ({ default: m.WhatsApp })));
 const Notifications = React.lazy(() => import('./pages/Notifications').then((m) => ({ default: m.Notifications })));
 const MySchedule = React.lazy(() => import('./pages/MySchedule').then((m) => ({ default: m.MySchedule })));
 
@@ -103,6 +104,7 @@ export default function App() {
             <Route path="cuidado" element={<Care />} />
             <Route path="relatorios" element={<Reports />} />
             <Route path="aniversariantes" element={<Birthdays />} />
+            <Route path="whatsapp" element={<WhatsApp />} />
             <Route path="configuracoes" element={<Settings />} />
             <Route path="notificacoes" element={<Notifications />} />
             <Route path="minha-agenda" element={<MySchedule />} />
