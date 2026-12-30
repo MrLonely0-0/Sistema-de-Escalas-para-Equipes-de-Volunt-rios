@@ -65,6 +65,7 @@ const state = {
   phone: null,
   name: null,
   lastError: null,
+  hint: null,
   lastRun: null,
   lastRunResult: null,
   startedAt: new Date().toISOString(),
@@ -313,7 +314,24 @@ app.get('/', (_req, res) => {
   );
 });
 
-app.get('/health', (_req, res) => res.json({ ok: true, status: state.status }));
+app.get('/health', (_req, res) =>
+  res.json({
+    ok: true,
+    status: state.status,
+    // motivo legível para diagnosticar sem abrir os logs (nunca inclui chaves)
+    lastError: state.lastError,
+    hint: state.hint ?? null,
+    churchSlug: CHURCH_SLUG,
+    supabaseHost: (() => {
+      try {
+        return new URL(SUPABASE_URL).host;
+      } catch {
+        return 'URL inválida';
+      }
+    })(),
+    version: 2,
+  }),
+);
 
 app.get('/status', requireAdmin, async (_req, res) => {
   let settings = null;
@@ -415,11 +433,49 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: String(err?.message ?? err) });
 });
 
+/**
+ * Traduz o erro técnico em algo acionável (aparece em /health e nos logs).
+ */
+const diagnose = (err) => {
+  const raw = String(err?.message ?? err);
+  const cause = String(err?.cause?.code ?? err?.cause?.message ?? '');
+  const text = `${raw} ${cause}`.toLowerCase();
+
+  if (text.includes('enotfound') || text.includes('eai_again')) {
+    return { lastError: `${raw} · ${cause}`, hint: 'O host do Supabase não existe. Confira SUPABASE_URL (copie o Project URL inteiro).' };
+  }
+  if (text.includes('igreja com slug')) {
+    return { lastError: raw, hint: 'A igreja não existe no banco: rode o 01-supabase-setup.sql no SQL Editor ou confira CHURCH_SLUG.' };
+  }
+  if (text.includes('401') || text.includes('invalid api key') || text.includes('jwt')) {
+    return { lastError: raw, hint: 'Chave recusada pelo Supabase: confira SUPABASE_SERVICE_ROLE_KEY (a secret nova, não a publishable).' };
+  }
+  if (text.includes('fetch failed') || text.includes('econnrefused') || text.includes('timeout')) {
+    return { lastError: `${raw}${cause ? ` · ${cause}` : ''}`, hint: 'Não foi possível falar com o Supabase. Verifique SUPABASE_URL e se o projeto não está pausado.' };
+  }
+  return { lastError: raw, hint: 'Veja os logs do serviço no Render para o detalhe completo.' };
+};
+
+/**
+ * Sobe a sessão e, se falhar (Supabase fora do ar, variável errada, slug
+ * inexistente), tenta de novo a cada minuto em vez de ficar parado em "error".
+ * Isso resolve sozinho quando a igreja roda o SQL que faltava ou corrige uma env.
+ */
+const bootSocket = async (attempt = 1) => {
+  try {
+    await startSocket();
+  } catch (err) {
+    const { lastError, hint } = diagnose(err);
+    state.status = 'error';
+    state.lastError = lastError;
+    state.hint = hint;
+    logger.error({ err, hint, attempt }, 'falha ao iniciar a sessão do WhatsApp');
+    const delay = Math.min(60_000 * attempt, 5 * 60_000);
+    setTimeout(() => void bootSocket(attempt + 1), delay);
+  }
+};
+
 app.listen(PORT, '0.0.0.0', () => {
   logger.info({ port: PORT }, 'serviço de WhatsApp no ar');
-  startSocket().catch((err) => {
-    state.status = 'error';
-    state.lastError = String(err?.message ?? err);
-    logger.error({ err }, 'falha ao iniciar a sessão do WhatsApp');
-  });
+  void bootSocket();
 });

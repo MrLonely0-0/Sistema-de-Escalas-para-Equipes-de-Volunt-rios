@@ -243,3 +243,30 @@ com o link age só sobre aquela escala.
 A integração é por **WhatsApp Web (Baileys)**, não oficial. Para reduzir risco de bloqueio:
 use um **número secundário**, com chip ativo há mais de 30 dias, mantenha conversas humanas
 no mesmo aparelho, não dispare para listas grandes de uma vez e deixe o jitter como está.
+### 9.6 Diagnóstico rápido do serviço
+
+`GET /health` agora devolve o motivo da falha, sem abrir os logs:
+
+```json
+{
+  "ok": true,
+  "status": "error",
+  "lastError": "tipo do erro",
+  "hint": "o que fazer",
+  "churchSlug": "mepb",
+  "supabaseHost": "xxxx.supabase.co",
+  "version": 2
+}
+```
+
+| `status` | Significado |
+| :--- | :--- |
+| `starting` | subindo / reconectando — o QR aparece em seguida |
+| `qr` | QR Code disponível em `/status` para ler no app |
+| `connected` | sessão pareada e enviando |
+| `disconnected` | alguém desconectou no celular — clique em **Conectar WhatsApp** |
+| `error` | não conseguiu subir; veja `hint` |
+
+O serviço também **se recupera sozinho**: depois de um erro ele tenta de novo a cada
+minuto (até 5 min entre tentativas). Se você corrigir uma env ou rodar o SQL que faltava,
+ele volta sem precisar redeploy.
