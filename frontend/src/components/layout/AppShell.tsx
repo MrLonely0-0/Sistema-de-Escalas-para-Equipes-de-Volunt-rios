@@ -27,6 +27,7 @@ import {
   X,
   Boxes,
   CalendarCheck2,
+  MessageCircle,
 } from 'lucide-react';
 import { useApp, useLookups } from '../../lib/store';
 import { useTheme } from '../../lib/theme';
@@ -117,6 +118,9 @@ export const AppShell: React.FC = () => {
       {
         label: 'Gestão',
         items: [
+          ...(role === 'admin'
+            ? [{ to: '/app/whatsapp', label: 'WhatsApp', icon: <MessageCircle size={18} /> }]
+            : []),
           { to: '/app/relatorios', label: 'Relatórios', icon: <BarChart3 size={18} /> },
           { to: '/app/engajamento', label: 'Engajamento', icon: <Trophy size={18} /> },
           { to: '/app/cuidado', label: 'Cuidado pastoral', icon: <HeartPulse size={18} /> },
@@ -124,7 +128,7 @@ export const AppShell: React.FC = () => {
         ],
       },
     ];
-  }, [isManager, openSwaps, pendingApprovals, myOpenSwaps]);
+  }, [isManager, openSwaps, pendingApprovals, myOpenSwaps, role]);
 
   const titles: Record<string, string> = {
     '/app': 'Visão geral',
@@ -143,6 +147,7 @@ export const AppShell: React.FC = () => {
     '/app/relatorios': 'Relatórios',
     '/app/engajamento': 'Engajamento',
     '/app/cuidado': 'Cuidado pastoral',
+    '/app/whatsapp': 'WhatsApp',
     '/app/configuracoes': 'Configurações',
     '/app/minha-agenda': 'Minha agenda',
   };

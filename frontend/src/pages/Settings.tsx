@@ -20,10 +20,7 @@ import {
   Wand2,
   Cloud,
   HardDrive,
-  QrCode,
   PlugZap,
-  Unplug,
-  PlayCircle,
   Download,
   ExternalLink,
 } from 'lucide-react';
@@ -33,15 +30,7 @@ import { Avatar, Btn, Card, Chip, Field, Modal, PageHead, SectionTitle, Switch, 
 import { downloadFile, relativeTime, toCSV } from '../lib/utils';
 import { formatPhone, isValidPhone, messageApproval, openWhatsApp } from '../lib/whatsapp';
 import { PhotoPicker } from '../components/PhotoPicker';
-import {
-  connectWhatsApp,
-  disconnectWhatsApp,
-  fetchWhatsAppStatus,
-  runWhatsAppNow,
-  testWhatsApp,
-  whatsappServiceEnabled,
-  type WhatsAppStatus,
-} from '../lib/whatsappService';
+import { WhatsAppConnect } from '../components/WhatsAppConnect';
 
 export const Settings: React.FC = () => {
   const {
@@ -57,6 +46,7 @@ export const Settings: React.FC = () => {
     decideAccessRequest,
     resolvePasswordReset,
     changePassword,
+    updateVolunteer,
   } = useApp();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const cloudDb = cloudMode;
@@ -116,41 +106,36 @@ export const Settings: React.FC = () => {
   const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' });
   const [pwdError, setPwdError] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
-  const [wa, setWa] = useState<WhatsAppStatus | null>(null);
-  const [waError, setWaError] = useState('');
-  const [waBusy, setWaBusy] = useState(false);
+  /** Campos do meu perfil — antes eram inputs soltos que não salvavam nada */
+  const [profile, setProfile] = useState({
+    name: me?.name ?? '',
+    phone: me?.phone ?? '',
+    city: me?.city ?? '',
+  });
 
   useEffect(() => {
-    if (tab !== 'integracoes' || !whatsappServiceEnabled) return;
-    let alive = true;
-    const load = async () => {
-      try {
-        const status = await fetchWhatsAppStatus();
-        if (!alive) return;
-        setWa(status);
-        setWaError('');
-      } catch (err) {
-        if (!alive) return;
-        setWaError(err instanceof Error ? err.message : 'Não foi possível falar com o serviço.');
-      }
-    };
-    void load();
-    const timer = setInterval(() => void load(), 5000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [tab]);
+    setProfile({ name: me?.name ?? '', phone: me?.phone ?? '', city: me?.city ?? '' });
+  }, [me?.id, me?.name, me?.phone, me?.city]);
 
-  const withBusy = async (action: () => Promise<unknown>) => {
-    setWaBusy(true);
-    try {
-      await action();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Falha na integração', 'danger');
-    } finally {
-      setWaBusy(false);
+  const profileDirty =
+    Boolean(me) &&
+    (profile.name.trim() !== (me?.name ?? '') ||
+      profile.phone.trim() !== (me?.phone ?? '') ||
+      profile.city.trim() !== (me?.city ?? ''));
+
+  const saveProfile = () => {
+    if (!me) return;
+    const name = profile.name.trim();
+    const phone = profile.phone.trim();
+    if (!name) {
+      notify('O nome não pode ficar vazio', 'danger');
+      return;
     }
+    if (phone && !isValidPhone(phone)) {
+      notify('WhatsApp inválido — use DDD + número, ex.: (81) 99841-2233', 'danger');
+      return;
+    }
+    updateVolunteer(me.id, { name, phone, city: profile.city.trim() });
   };
 
   const pendingAccess = db.accessRequests.filter((r) => r.status === 'pending');
@@ -173,9 +158,11 @@ export const Settings: React.FC = () => {
   return (
     <>
       <PageHead eyebrow="Gestão" title="Configurações" subtitle="Identidade da igreja, automações, termos e integrações.">
-        <Btn variant="primary" icon={<Check size={16} />} onClick={save}>
-          Salvar alterações
-        </Btn>
+        {tab !== 'account' && (
+          <Btn variant="primary" icon={<Check size={16} />} onClick={save}>
+            Salvar alterações
+          </Btn>
+        )}
       </PageHead>
 
       <Tabs
@@ -414,190 +401,10 @@ export const Settings: React.FC = () => {
 
       {tab === 'integracoes' && (
         <div className="grid side mt-20">
-          <Card pad>
-            <SectionTitle
-              title="WhatsApp da igreja"
-              sub="Conecte um número por QR Code e o app envia os lembretes sozinho — sem custo por mensagem"
-            />
-
-            {!whatsappServiceEnabled ? (
-              <div className="col gap-12">
-                <div className="au-alert" style={{ background: 'var(--gold-050, #fbf4e4)', color: 'var(--gold-ink, #6b5320)' }}>
-                  <PlugZap size={16} />
-                  <span>O serviço de WhatsApp ainda não está configurado nesta build.</span>
-                </div>
-                <p className="sub" style={{ fontSize: 12.5, lineHeight: 1.65 }}>
-                  Suba a pasta <code>whatsapp/</code> no Render (veja <code>whatsapp/README.md</code>) e defina{' '}
-                  <code>VITE_WHATSAPP_SERVICE_URL</code> com o endereço do serviço. Depois volte aqui para ler o QR Code.
-                </p>
-                <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.6 }}>
-                  Enquanto isso, o modo link (<code>wa.me</code>) continua funcionando em Automações — gratuito e sem servidor.
-                </div>
-              </div>
-            ) : (
-              <div className="col gap-14">
-                <div className="row between wrap gap-10">
-                  <span
-                    className="chip"
-                    style={{
-                      background:
-                        wa?.status === 'connected'
-                          ? 'var(--mint)'
-                          : wa?.status === 'qr'
-                            ? 'var(--gold-050, #fbf4e4)'
-                            : 'var(--surface-3)',
-                      color:
-                        wa?.status === 'connected'
-                          ? 'var(--mint-ink)'
-                          : wa?.status === 'qr'
-                            ? 'var(--gold-ink, #6b5320)'
-                            : 'var(--muted)',
-                    }}
-                  >
-                    <Smartphone size={13} />
-                    {wa?.status === 'connected'
-                      ? `Conectado${wa.phone ? ` · ${formatPhone(wa.phone)}` : ''}`
-                      : wa?.status === 'qr'
-                        ? 'Aguardando leitura do QR'
-                        : wa?.status === 'error'
-                          ? 'Erro na conexão'
-                          : 'Iniciando…'}
-                  </span>
-                  <div className="row gap-8">
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      icon={<RefreshCw size={13} />}
-                      disabled={waBusy}
-                      onClick={() => withBusy(async () => setWa(await fetchWhatsAppStatus()))}
-                    >
-                      Atualizar
-                    </Btn>
-                    {wa?.status !== 'connected' && (
-                      <Btn
-                        size="xs"
-                        variant="primary"
-                        icon={<Smartphone size={13} />}
-                        disabled={waBusy}
-                        onClick={() =>
-                          withBusy(async () => {
-                            await connectWhatsApp();
-                            notify('Gerando o QR Code…', 'success');
-                            setWa(await fetchWhatsAppStatus());
-                          })
-                        }
-                      >
-                        {wa?.status === 'qr' ? 'Gerar novo QR' : 'Conectar WhatsApp'}
-                      </Btn>
-                    )}
-                    {wa?.status === 'connected' && (
-                      <Btn
-                        size="xs"
-                        variant="outline"
-                        icon={<Unplug size={13} />}
-                        disabled={waBusy}
-                        onClick={() =>
-                          withBusy(async () => {
-                            await disconnectWhatsApp();
-                            notify('WhatsApp desconectado', 'success');
-                            setWa(await fetchWhatsAppStatus());
-                          })
-                        }
-                      >
-                        Desconectar
-                      </Btn>
-                    )}
-                  </div>
-                </div>
-
-                {wa?.status === 'qr' && wa.qr && (
-                  <div className="col gap-10" style={{ alignItems: 'center' }}>
-                    <div
-                      style={{
-                        background: '#fff',
-                        padding: 12,
-                        borderRadius: 16,
-                        border: '1px solid var(--line)',
-                      }}
-                    >
-                      <img src={wa.qr} alt="QR Code para conectar o WhatsApp" width={240} height={240} />
-                    </div>
-                    <ol className="tiny" style={{ fontWeight: 500, lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
-                      <li>Abra o WhatsApp no celular da igreja</li>
-                      <li>
-                        Toque em <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong>
-                      </li>
-                      <li>Leia o código acima (ele renova sozinho a cada ~20 s)</li>
-                    </ol>
-                  </div>
-                )}
-
-                {wa?.status === 'connected' && (
-                  <div className="col gap-12">
-                    <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.65 }}>
-                      Última verificação: {wa.lastRun ? relativeTime(wa.lastRun) : 'ainda não rodou'} ·{' '}
-                      {wa.lastRunResult?.sent ?? 0} mensagem(ns) enviada(s)
-                      {wa.lastRunResult?.reason ? ` (${wa.lastRunResult.reason})` : ''}
-                    </div>
-                    <div className="row gap-8 wrap">
-                      <Btn
-                        size="xs"
-                        variant="primary"
-                        icon={<PlayCircle size={13} />}
-                        disabled={waBusy}
-                        onClick={() =>
-                          withBusy(async () => {
-                            const res = await runWhatsAppNow();
-                            notify(
-                              res.sent ? `${res.sent} lembrete(s) enviado(s)` : res.reason || 'Nada a enviar agora',
-                              res.sent ? 'success' : 'default',
-                            );
-                            setWa(await fetchWhatsAppStatus());
-                          })
-                        }
-                      >
-                        Rodar lembretes agora
-                      </Btn>
-                      <Btn
-                        size="xs"
-                        variant="outline"
-                        icon={<Send size={13} />}
-                        disabled={waBusy || !me?.phone}
-                        onClick={() =>
-                          withBusy(async () => {
-                            await testWhatsApp(me?.phone ?? '');
-                            notify('Mensagem de teste enviada', 'success');
-                          })
-                        }
-                      >
-                        Enviar teste para mim
-                      </Btn>
-                    </div>
-                  </div>
-                )}
-
-                {wa?.queue && (
-                  <div className="row gap-8 wrap" style={{ fontSize: 12, fontWeight: 600 }}>
-                    <span className="chip sm">Na fila: {wa.queue.pending + wa.queue.processing}</span>
-                    <span className="chip sm mint">Enviadas (7 dias): {wa.queue.sent}</span>
-                    {wa.queue.failed > 0 && (
-                      <span className="chip sm" style={{ background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)' }}>
-                        Falharam: {wa.queue.failed}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {waError && <div className="tiny" style={{ color: 'var(--danger)' }}>{waError}</div>}
-                {wa?.lastError && !waError && (
-                  <div className="tiny" style={{ color: 'var(--muted)' }}>
-                    Último aviso do serviço: {wa.lastError}
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
+          <WhatsAppConnect
+            title="WhatsApp da igreja"
+            sub="Conecte um número por QR Code e o app envia os lembretes sozinho — sem custo por mensagem"
+          />
           <div className="col gap-16">
             <Card pad>
               <SectionTitle title="Lembretes automáticos" sub="Quando o app fala com quem está escalado" />
@@ -661,6 +468,9 @@ export const Settings: React.FC = () => {
                 É <strong>gratuito</strong> e sai do número pareado — mas, por não ser a API oficial da Meta, use um número
                 secundário da igreja e mantenha a conversa em tom humano. Para volume alto, a Cloud API oficial
                 (<code>docs/whatsapp.md</code>) é o caminho seguro.
+              </div>
+              <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.7 }}>
+                Para enviar boas-vindas ou comunicados, abra a aba <strong>WhatsApp</strong> no menu lateral.
               </div>
             </Card>
           </div>
@@ -781,21 +591,46 @@ export const Settings: React.FC = () => {
             </div>
             <div className="grid c2 mt-20" style={{ gap: 12 }}>
               <Field label="Nome">
-                <input className="input" defaultValue={me?.name} />
+                <input
+                  className="input"
+                  value={profile.name}
+                  onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                />
               </Field>
-              <Field label="E-mail">
-                <input className="input" defaultValue={me?.email} />
+              <Field label="E-mail" hint="É o seu login — fale com a liderança para trocar">
+                <input className="input" value={me?.email ?? ''} readOnly disabled />
               </Field>
-              <Field label="WhatsApp">
-                <input className="input" defaultValue={me?.phone} />
+              <Field label="WhatsApp" hint="DDD + número. É por aqui que você recebe os avisos da escala.">
+                <input
+                  className="input"
+                  inputMode="tel"
+                  placeholder="(81) 99841-2233"
+                  value={profile.phone}
+                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                />
               </Field>
               <Field label="Cidade">
-                <input className="input" defaultValue={me?.city} />
+                <input
+                  className="input"
+                  value={profile.city}
+                  onChange={(e) => setProfile({ ...profile, city: e.target.value })}
+                />
               </Field>
             </div>
-            <Btn variant="primary" className="mt-16" onClick={() => notify('Perfil atualizado', 'success')}>
-              Salvar perfil
-            </Btn>
+            <div className="row between wrap gap-10 mt-16">
+              <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                {profile.phone.trim() && !isValidPhone(profile.phone)
+                  ? 'Número incompleto — use DDD + número, ex.: (81) 99841-2233.'
+                  : !profile.phone.trim()
+                    ? 'Sem WhatsApp cadastrado: você não recebe os avisos da escala.'
+                    : profileDirty
+                      ? `${formatPhone(profile.phone)} — clique em Salvar perfil para gravar.`
+                      : `Salvo: ${formatPhone(profile.phone)}`}
+              </div>
+              <Btn variant="primary" icon={<Check size={15} />} onClick={saveProfile} disabled={!me}>
+                Salvar perfil
+              </Btn>
+            </div>
           </Card>
           <div className="col gap-16">
             <Card pad>

@@ -33,6 +33,13 @@ import { DisconnectReason, fetchLatestBaileysVersion, makeWASocket } from '@whis
 import { useSupabaseAuthState, readMeta, writeMeta } from './auth-state.js';
 import { scheduleFromState, sendText } from './reminders.js';
 import { drainQueue, queueStats } from './queue.js';
+import {
+  MAX_RECIPIENTS,
+  MAX_TEXT,
+  insertBroadcast,
+  prepareRecipients,
+  sanitizePrefix,
+} from './broadcast.js';
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 const PORT = Number(process.env.PORT || 3000);
@@ -404,6 +411,58 @@ app.get('/queue', requireAdmin, async (_req, res) => {
     const church = await resolveChurch();
     res.json(await queueStats({ sb, churchId: church }));
   } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+/**
+ * Envio em massa (boas-vindas, pedido de disponibilidade, comunicado).
+ * Não envia na hora: grava na fila e o consumidor manda com atraso aleatório.
+ * Body: { text, recipients: [{ name, phone, volunteerId }], dedupePrefix? }
+ */
+app.post('/broadcast', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const text = String(body.text ?? '').trim();
+    const recipients = Array.isArray(body.recipients) ? body.recipients : [];
+
+    if (!text) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
+    if (text.length > MAX_TEXT) return res.status(400).json({ error: `Mensagem muito longa (máx. ${MAX_TEXT} caracteres).` });
+    if (!recipients.length) return res.status(400).json({ error: 'Selecione pelo menos uma pessoa.' });
+    if (recipients.length > MAX_RECIPIENTS) {
+      return res.status(400).json({ error: `No máximo ${MAX_RECIPIENTS} pessoas por envio.` });
+    }
+
+    const church = await resolveChurch();
+    const { data: churchRow } = await sb.from('churches').select('name').eq('id', church).maybeSingle();
+    const churchName = churchRow?.name ?? CHURCH_SLUG;
+
+    const { rows, invalid } = prepareRecipients({
+      recipients,
+      text,
+      churchName,
+      appUrl: APP_URL,
+      dedupePrefix: sanitizePrefix(body.dedupePrefix),
+    });
+
+    if (!rows.length) {
+      return res.status(400).json({
+        error: 'Nenhum telefone válido na seleção. Confira o WhatsApp das pessoas em Voluntários.',
+        invalid,
+      });
+    }
+
+    const { queued, skipped } = await insertBroadcast({ sb, churchId: church, rows, logger });
+    logger.info({ queued, skipped, invalid: invalid.length }, 'envio em massa');
+    res.json({
+      ok: true,
+      queued,
+      skipped,
+      invalid,
+      connected: state.status === 'connected',
+    });
+  } catch (err) {
+    logger.error({ err }, 'falha no envio em massa');
     res.status(500).json({ error: String(err?.message ?? err) });
   }
 });

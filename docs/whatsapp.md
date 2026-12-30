@@ -270,3 +270,48 @@ no mesmo aparelho, não dispare para listas grandes de uma vez e deixe o jitter 
 O serviço também **se recupera sozinho**: depois de um erro ele tenta de novo a cada
 minuto (até 5 min entre tentativas). Se você corrigir uma env ou rodar o SQL que faltava,
 ele volta sem precisar redeploy.
+
+## 10. Aba WhatsApp no app (boas-vindas e comunicados)
+
+Além dos avisos automáticos de escala, o app tem uma **aba WhatsApp** no menu lateral
+(visível para ADM Master/ADM). Ela concentra tudo o que envolve o número da igreja:
+
+| Bloco | O que faz |
+| :--- | :--- |
+| **Conexão do WhatsApp** | status (conectado / aguardando QR / erro), QR Code, **Conectar**, **Desconectar**, contadores da fila e "enviar teste para mim" |
+| **Enviar mensagem** | modelos *Boas-vindas*, *Pedir disponibilidade* e *Comunicado*; texto editável; prévia igual ao celular |
+| **Para quem enviar** | **Todos** os que têm WhatsApp válido ou **Escolher pessoas** (busca + caixa de seleção) |
+| **Quem está alcançável** | quantos têm número, quem está sem número (com atalho para o perfil) |
+
+O mesmo cartão de conexão aparece em **Configurações → Integrações**: é um componente só
+(`frontend/src/components/WhatsAppConnect.tsx`).
+
+### 10.1 Como o envio sai
+
+O navegador **não manda mensagem**: ele chama `POST /broadcast` no serviço, que grava uma
+linha por pessoa em `notification_queue` (`kind = manual`). O consumidor da fila envia aos
+poucos — 4–9 s de intervalo, até 3 tentativas, validando o número antes — exatamente como
+os lembretes de escala. Se o WhatsApp estiver desconectado, as mensagens **esperam na fila**.
+
+```json
+POST /broadcast
+{
+  "text": "*Bem-vindo(a) à equipe, {nome}!* 🎉\n\n👉 Abra o app: {link}",
+  "recipients": [{ "name": "Ana Souza", "phone": "(81) 99999-8888", "volunteerId": "..." }],
+  "dedupePrefix": "welcome:2026-12-29"
+}
+```
+
+* Marcadores trocados pelo serviço: `{nome}` (primeiro nome), `{nome_completo}`, `{igreja}`, `{link}`.
+  A assinatura configurada em **Configurações → Automações** já entra no texto montado pelo app.
+* `dedupePrefix` é opcional: com ele, quem já recebeu aquela campanha **não recebe de novo**
+  (o app liga isso por padrão, com a data de hoje). A resposta traz `queued`, `skipped` e
+  `invalid` — este último são os telefones que não passaram na validação.
+* Limites: 4.000 caracteres e 500 destinatários por envio.
+
+### 10.2 Cadastro do número de cada pessoa
+
+Cada pessoa ajusta o próprio WhatsApp em **Configurações → Minha conta** (o botão *Salvar
+perfil* grava no banco). A liderança pode corrigir em **Voluntários → perfil da pessoa**.
+Quem está sem número aparece na aba WhatsApp com atalho direto para completar o cadastro —
+e não entra no envio até cadastrar.

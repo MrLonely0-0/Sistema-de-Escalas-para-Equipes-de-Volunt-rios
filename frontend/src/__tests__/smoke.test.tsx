@@ -23,6 +23,7 @@ const routes = [
   '/app/cuidado',
   '/app/relatorios',
   '/app/aniversariantes',
+  '/app/whatsapp',
   '/app/configuracoes',
   '/app/notificacoes',
   '/app/minha-agenda',

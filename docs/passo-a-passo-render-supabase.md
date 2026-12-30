@@ -316,6 +316,25 @@ Quem roda o `01-supabase-setup.sql` agora já tem tudo.
 > bloqueio. Use um **número secundário** da igreja, com **chip ativo há mais de 30 dias**,
 > e não dispare mensagens em massa (o serviço já espaça os envios).
 
+### 3.4.1 Aba WhatsApp: boas-vindas e comunicados
+
+Depois de conectar, use a aba **WhatsApp** (menu lateral, só para ADM):
+
+1. **Seu número** → **Configurações → Minha conta** → preencha o campo *WhatsApp* e clique
+   em **Salvar perfil**. É esse número que recebe o teste e os avisos.
+2. Aba **WhatsApp** → cartão **Conexão do WhatsApp** → **Enviar teste para mim** (aparece
+   quando está conectado). Se a mensagem chegar, está tudo certo.
+3. Ainda na aba **WhatsApp**, no bloco **Enviar mensagem**:
+   1. escolha **Boas-vindas** (ou *Pedir disponibilidade* / *Comunicado*);
+   2. ajuste o texto — `{nome}` vira o primeiro nome de cada pessoa;
+   3. escolha **Todos** ou **Escolher pessoas**;
+   4. **Enviar para N pessoas** → confirme.
+4. As mensagens saem **aos poucos** (4–9 s entre uma e outra). O cartão de conexão mostra
+   *Na fila* e *Enviadas (7 dias)*. Pode fechar o app: o serviço continua.
+
+> Quem não tem número aparece no cartão **Quem está alcançável** com o atalho *cadastrar*.
+> Cada pessoa também pode salvar o próprio número em **Minha conta**.
+
 ### 3.5 Lembretes automáticos
 
 Em **Configurações → Notificações** você controla:
