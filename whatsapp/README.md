@@ -84,6 +84,7 @@ O arquivo [`render.yaml`](./render.yaml) já tem esse blueprint pronto.
 | POST | `/logout` | ADM Master / ADM | desfaz o pareamento e gera novo QR |
 | POST | `/test` | ADM Master / ADM | envia uma mensagem de teste |
 | POST | `/run` | ADM Master / ADM | roda os lembretes agora (útil para conferir) |
+| POST | `/send` | ADM Master / ADM | mensagem para UMA pessoa `{ phone, text, name?, volunteerId? }` — envia na hora se conectado, senão enfileira |
 | POST | `/broadcast` | ADM Master / ADM | mensagem em massa (boas-vindas/comunicado) — grava na fila |
 
 O JWT é validado com o Supabase Auth e o papel conferido em `memberships` — ninguém fora da liderança vê o QR.
@@ -97,7 +98,12 @@ curl https://mepb-whatsapp.onrender.com/health
 # status (com o access_token do Supabase de um ADM)
 curl -H "Authorization: Bearer $TOKEN" https://mepb-whatsapp.onrender.com/status | jq '.status, .phone'
 
-# boas-vindas para uma pessoa (vai para a fila, não sai na hora)
+# mensagem para uma pessoa (sai na hora se o WhatsApp está conectado)
+curl -X POST https://mepb-whatsapp.onrender.com/send \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name":"Ana","phone":"81999998888","text":"Olá, {nome}! Sua escala saiu."}'
+
+# boas-vindas para várias pessoas (entra na fila e sai aos poucos)
 curl -X POST https://mepb-whatsapp.onrender.com/broadcast \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Olá, {nome}! Que bom ter você na equipe 🙌","recipients":[{"name":"Ana","phone":"81999998888","volunteerId":"opcional"}]}'
@@ -144,7 +150,8 @@ app (React)  ──►  notification_queue (Supabase)  ──►  worker (este s
 | POST | `/test` \| `/send-test` | ADM Master/ADM | envia mensagem de teste `{ phone, text? }` |
 | GET | `/queue` | ADM Master/ADM | contadores: pending/processing/sent/failed |
 | POST | `/run` | ADM Master/ADM | roda o ciclo agora (agenda + tenta enviar) |
-| POST | `/broadcast` | ADM Master/ADM | boas-vindas/comunicado em massa `{ text, recipients: [{name, phone, volunteerId}], dedupePrefix? }` → entra na fila |
+| POST | `/send` | ADM Master/ADM | uma pessoa: `{ phone, text, name?, volunteerId? }` (na hora ou na fila) |
+| POST | `/broadcast` | ADM Master/ADM | em massa: `{ text, recipients: [{name, phone, volunteerId, text?}], dedupePrefix? }` → entra na fila |
 
 Autenticação: `Authorization: Bearer <jwt do Supabase>` **ou** `x-api-key: <WORKER_API_KEY>`
 (quando a variável está definida, para cron/CI).

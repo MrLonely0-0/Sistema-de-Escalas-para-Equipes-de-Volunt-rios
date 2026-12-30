@@ -104,3 +104,21 @@ test('insertBroadcast enfileira com status pending e evita repetição', async (
   assert.equal(sb.inserted[0].kind, 'manual');
   assert.equal(sb.inserted[0].church_id, 'church-1');
 });
+
+test('cada destinatário pode ter o próprio texto e mensagem vazia é descartada', () => {
+  const { rows, invalid } = prepareRecipients({
+    recipients: [
+      { name: 'Ana', phone: '81999998888', text: 'Oi {nome}, seu culto é domingo' },
+      { name: 'Bruno', phone: '81988887777' },
+      { name: 'Carla', phone: '81977776666', text: '   ' },
+    ],
+    text: 'Mensagem padrão, {nome}',
+    churchName: 'MEPB',
+  });
+
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].message_body, 'Oi Ana, seu culto é domingo');
+  assert.equal(rows[1].message_body, 'Mensagem padrão, Bruno');
+  assert.equal(invalid.length, 1);
+  assert.equal(invalid[0].reason, 'mensagem vazia');
+});

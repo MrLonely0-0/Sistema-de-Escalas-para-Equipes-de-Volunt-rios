@@ -16,7 +16,8 @@ import {
 } from 'lucide-react';
 import { useApp, useLookups } from '../lib/store';
 import { WhatsAppSheet } from '../components/WhatsAppSheet';
-import { messageAvailability } from '../lib/whatsapp';
+import { isValidPhone, messageAvailability } from '../lib/whatsapp';
+import { deliverWhatsApp } from '../lib/whatsappDelivery';
 import { Avatar, Btn, Card, Chip, Field, PageHead, ProgressBar, SectionTitle, StatCard, StatusBadge } from '../components/ui';
 import {
   formatDateLong,
@@ -95,6 +96,25 @@ export const Availability: React.FC = () => {
 
   const selected = db.volunteers.find((v) => v.id === selectedVol) || me;
   const selectedAv = db.availability.find((a) => a.volunteerId === selected?.id && a.month === month);
+
+  /** Cobrar a disponibilidade de uma pessoa (pela API ou abrindo o WhatsApp) */
+  const cobrar = async (v: (typeof missing)[number]) => {
+    if (!isValidPhone(v.phone)) {
+      notify('Esta pessoa não tem WhatsApp cadastrado — complete o contato no perfil dela.', 'danger');
+      return;
+    }
+    try {
+      const out = await deliverWhatsApp({
+        phone: v.phone,
+        text: messageAvailability(v, monthLabel(month), db.settings),
+        name: v.name,
+        volunteerId: v.id,
+      });
+      notify(out.channel === 'link' ? out.label : `${out.label} para ${v.name.split(' ')[0]}`, out.channel === 'link' ? 'default' : 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Falha ao cobrar', 'danger');
+    }
+  };
 
   return (
     <>
@@ -296,7 +316,12 @@ export const Availability: React.FC = () => {
                           {look.dep(v.departmentIds[0])?.name}
                         </div>
                       </div>
-                      <button className="btn btn-outline btn-xs" onClick={() => notify(`Lembrete enviado para ${v.name.split(' ')[0]}`, 'success')}>
+                      <button
+                        className="btn btn-outline btn-xs"
+                        onClick={() => void cobrar(v)}
+                        disabled={!isValidPhone(v.phone)}
+                        title={isValidPhone(v.phone) ? 'Enviar cobrança pelo WhatsApp' : 'Cadastre o WhatsApp desta pessoa'}
+                      >
                         <MessageCircle size={12} /> Cobrar
                       </button>
                     </div>

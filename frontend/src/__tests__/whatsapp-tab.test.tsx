@@ -98,3 +98,39 @@ describe('Configurações → Minha conta', () => {
     );
   });
 });
+
+describe('modelos personalizados da aba WhatsApp', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+    localStorage.setItem('mepb.session.v1', JSON.stringify({ role: 'admin', volunteerId: 'vol_1' }));
+    window.history.pushState({}, '', '/app/whatsapp');
+  });
+
+  it('salva o texto atual como modelo e reaproveita depois', async () => {
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.textContent).toContain('Enviar mensagem'));
+
+    clickButton(container, 'Salvar texto como modelo');
+    // o Modal é renderizado em portal, fora do container da página
+    const name = (await waitFor(() => {
+      const el = document.querySelector('input[placeholder="Nome do modelo"]') as HTMLInputElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    })) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Convite para o ensaio' } });
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) => (b.textContent ?? '').includes('Salvar modelo'))!,
+    );
+
+    await waitFor(() => expect(document.body.textContent).toContain('Convite para o ensaio'));
+    await waitFor(
+      () => {
+        const db = JSON.parse(localStorage.getItem('mepb.db.v4') || '{}');
+        expect((db.whatsAppTemplates ?? []).length).toBe(1);
+        expect(db.whatsAppTemplates[0].name).toBe('Convite para o ensaio');
+      },
+      { timeout: 3000 },
+    );
+  });
+});

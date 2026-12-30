@@ -261,6 +261,15 @@ export interface ChurchSettings {
   remindTime: string;
 }
 
+/** Modelo de mensagem criado pela liderança na aba WhatsApp. */
+export interface WhatsAppTemplate {
+  id: ID;
+  name: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DB {
   version: number;
   users: UserAccount[];
@@ -280,6 +289,8 @@ export interface DB {
   term: TermDocument;
   settings: ChurchSettings;
   songs: Song[];
+  /** mensagens personalizadas da igreja (aba WhatsApp → Meus modelos) */
+  whatsAppTemplates: WhatsAppTemplate[];
 }
 
 export type Role = 'admin' | 'leader' | 'volunteer';

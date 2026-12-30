@@ -335,6 +335,12 @@ Depois de conectar, use a aba **WhatsApp** (menu lateral, só para ADM):
 > Quem não tem número aparece no cartão **Quem está alcançável** com o atalho *cadastrar*.
 > Cada pessoa também pode salvar o próprio número em **Minha conta**.
 
+5. **Seus modelos**: escreva a mensagem, clique em **Salvar texto como modelo**, dê um nome e
+   ele fica na lista *Meus modelos* — depois é só clicar e enviar.
+6. Os botões **Cobrar** (Disponibilidade) e **Chamar no WhatsApp** (Configurações → Acessos)
+   agora enviam pelo número conectado, sem abrir aba do WhatsApp. O ícone **↗** em cada linha
+   continua abrindo o WhatsApp do seu aparelho, se preferir.
+
 ### 3.5 Lembretes automáticos
 
 Em **Configurações → Notificações** você controla:
