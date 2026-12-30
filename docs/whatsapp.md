@@ -279,12 +279,21 @@ Além dos avisos automáticos de escala, o app tem uma **aba WhatsApp** no menu 
 | Bloco | O que faz |
 | :--- | :--- |
 | **Conexão do WhatsApp** | status (conectado / aguardando QR / erro), QR Code, **Conectar**, **Desconectar**, contadores da fila e "enviar teste para mim" |
-| **Enviar mensagem** | modelos *Boas-vindas*, *Pedir disponibilidade* e *Comunicado*; texto editável; prévia igual ao celular |
+| **Enviar mensagem** | modelos *Boas-vindas*, *Pedir disponibilidade* e *Comunicado*; **Meus modelos** (criados pela igreja); texto editável; prévia igual ao celular |
 | **Para quem enviar** | **Todos** os que têm WhatsApp válido ou **Escolher pessoas** (busca + caixa de seleção) |
 | **Quem está alcançável** | quantos têm número, quem está sem número (com atalho para o perfil) |
 
-O mesmo cartão de conexão aparece em **Configurações → Integrações**: é um componente só
-(`frontend/src/components/WhatsAppConnect.tsx`).
+Os mesmos blocos aparecem em **Configurações → Integrações** — são componentes únicos
+(`frontend/src/components/WhatsAppConnect.tsx` e `WhatsAppMessenger.tsx`), então não existe
+duas versões da mesma tela.
+
+### 10.0 Meus modelos (mensagens criadas pela igreja)
+
+Em **Enviar mensagem → Salvar texto como modelo**: você escreve a mensagem, dá um nome
+(*Convite para o ensaio*, *Aviso de feriado*…) e ele fica salvo no banco (`church_state →
+whatsAppTemplates`) para reutilizar a qualquer momento. Os marcadores `{nome}`, `{igreja}` e
+`{link}` continuam sendo trocados na hora do envio; cada modelo pode ser excluído pelo ícone
+de lixeira ao lado.
 
 ### 10.1 Como o envio sai
 
@@ -308,6 +317,17 @@ POST /broadcast
   (o app liga isso por padrão, com a data de hoje). A resposta traz `queued`, `skipped` e
   `invalid` — este último são os telefones que não passaram na validação.
 * Limites: 4.000 caracteres e 500 destinatários por envio.
+* Cada destinatário pode ter **texto próprio** (`recipients[].text`) — é assim que
+  *Cobrar disponibilidade* manda o nome do mês e da pessoa certos.
+
+### 10.1.1 Mensagem única: `POST /send`
+
+Os botões que avisam **uma** pessoa (**Cobrar** em Disponibilidade, **Chamar no WhatsApp** e
+*Enviar senha temporária* em Configurações → Acessos) chamam `POST /send` com
+`{ phone, text, name?, volunteerId? }`. Se o WhatsApp está conectado, a mensagem sai na hora;
+se a conexão caiu, ela entra na fila e o consumidor tenta de novo. Se o serviço estiver fora do
+ar (ou a build não tiver `VITE_WHATSAPP_SERVICE_URL`), o app abre o `wa.me` com o texto pronto —
+o botão nunca fica sem resposta.
 
 ### 10.2 Cadastro do número de cada pessoa
 

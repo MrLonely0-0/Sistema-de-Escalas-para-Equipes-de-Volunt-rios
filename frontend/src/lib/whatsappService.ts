@@ -18,6 +18,8 @@ export interface BroadcastRecipient {
   name: string;
   phone: string;
   volunteerId?: string;
+  /** mensagem própria desta pessoa (opcional; senão usa o texto do envio) */
+  text?: string;
 }
 
 export interface BroadcastResult {
@@ -90,6 +92,31 @@ export const broadcastWhatsApp = (payload: {
   dedupePrefix?: string;
 }) =>
   request<BroadcastResult>('/broadcast', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export interface SingleSendResult {
+  ok: boolean;
+  /** 1 quando saiu na hora pelo WhatsApp conectado */
+  sent: number;
+  /** 1 quando ficou na fila (WhatsApp desconectado ou falha momentânea) */
+  queued: number;
+  channel: 'direct' | 'queue';
+  connected?: boolean;
+}
+
+/**
+ * Envia para UMA pessoa. Se o WhatsApp está conectado sai na hora; senão entra
+ * na fila e o consumidor tenta de novo (até 3 vezes).
+ */
+export const sendWhatsAppNow = (payload: {
+  phone: string;
+  text: string;
+  name?: string;
+  volunteerId?: string;
+}) =>
+  request<SingleSendResult>('/send', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

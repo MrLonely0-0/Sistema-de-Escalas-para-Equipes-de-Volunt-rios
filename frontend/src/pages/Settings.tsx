@@ -29,8 +29,10 @@ import { useTheme, type ThemeMode } from '../lib/theme';
 import { Avatar, Btn, Card, Chip, Field, Modal, PageHead, SectionTitle, Switch, Tabs } from '../components/ui';
 import { downloadFile, relativeTime, toCSV } from '../lib/utils';
 import { formatPhone, isValidPhone, messageApproval, openWhatsApp } from '../lib/whatsapp';
+import { deliverWhatsApp } from '../lib/whatsappDelivery';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { WhatsAppConnect } from '../components/WhatsAppConnect';
+import { WhatsAppMessenger } from '../components/WhatsAppMessenger';
 
 export const Settings: React.FC = () => {
   const {
@@ -122,6 +124,21 @@ export const Settings: React.FC = () => {
     (profile.name.trim() !== (me?.name ?? '') ||
       profile.phone.trim() !== (me?.phone ?? '') ||
       profile.city.trim() !== (me?.city ?? ''));
+
+  /** Avisa a pessoa pelo WhatsApp: pela API quando conectado, senão pelo link */
+  const sendToPerson = async (r: { name: string; phone: string; id?: string }, text: string) => {
+    try {
+      const out = await deliverWhatsApp({
+        phone: r.phone,
+        text,
+        name: r.name,
+        volunteerId: r.id,
+      });
+      notify(out.label, out.channel === 'link' ? 'default' : 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Falha ao enviar', 'danger');
+    }
+  };
 
   const saveProfile = () => {
     if (!me) return;
@@ -401,10 +418,16 @@ export const Settings: React.FC = () => {
 
       {tab === 'integracoes' && (
         <div className="grid side mt-20">
-          <WhatsAppConnect
-            title="WhatsApp da igreja"
-            sub="Conecte um número por QR Code e o app envia os lembretes sozinho — sem custo por mensagem"
-          />
+          <div className="col gap-16">
+            <WhatsAppConnect
+              title="WhatsApp da igreja"
+              sub="Conecte um número por QR Code e o app envia os lembretes sozinho — sem custo por mensagem"
+            />
+            <WhatsAppMessenger
+              title="Mensagens personalizadas"
+              sub="Crie o texto, salve como modelo e envie pelo número conectado — para todos ou para alguns"
+            />
+          </div>
           <div className="col gap-16">
             <Card pad>
               <SectionTitle title="Lembretes automáticos" sub="Quando o app fala com quem está escalado" />
@@ -815,7 +838,7 @@ export const Settings: React.FC = () => {
                             size="xs"
                             variant="ghost"
                             icon={<MessageCircle size={13} />}
-                            onClick={() => openWhatsApp(r.phone, messageApproval(r, db.settings))}
+                            onClick={() => void sendToPerson(r, messageApproval(r, db.settings))}
                           >
                             Chamar no WhatsApp
                           </Btn>
@@ -885,8 +908,8 @@ export const Settings: React.FC = () => {
                                 variant="outline"
                                 icon={<Send size={12} />}
                                 onClick={() =>
-                                  openWhatsApp(
-                                    r.phone,
+                                  void sendToPerson(
+                                    r,
                                     `${messageApproval(r, db.settings)}\n\n*Senha temporária:* ${r.tempPassword}`,
                                   )
                                 }

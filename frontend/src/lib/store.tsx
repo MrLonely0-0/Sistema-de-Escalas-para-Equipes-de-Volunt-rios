@@ -103,6 +103,9 @@ interface AppContextValue {
   saveForm: (form: SignupForm) => void;
   saveTerm: (term: TermDocument) => void;
   saveSettings: (settings: ChurchSettings) => void;
+  /** Mensagens personalizadas da aba WhatsApp (create/editar/excluir). */
+  saveWhatsAppTemplate: (tpl: DB['whatsAppTemplates'][number]) => void;
+  deleteWhatsAppTemplate: (id: ID) => void;
   submitPublicForm: (answers: Record<string, string>) => ID;
   addFormField: (field: FormField) => void;
   updateFormField: (fieldId: ID, patch: Partial<FormField>) => void;
@@ -130,6 +133,7 @@ const completeDB = (parsed: DB): DB => {
       whatsappSignature: parsed.settings?.whatsappSignature ?? seed.settings.whatsappSignature,
       whatsappMode: parsed.settings?.whatsappMode ?? 'link',
     },
+    whatsAppTemplates: parsed.whatsAppTemplates ?? [],
   };
 };
 
@@ -184,6 +188,7 @@ export const hydrateState = (remote: Partial<DB> | null | undefined): DB => {
     swaps: remote.swaps ?? [],
     notifications: remote.notifications ?? [],
     songs: remote.songs ?? [],
+    whatsAppTemplates: remote.whatsAppTemplates ?? [],
     settings: { ...base.settings, ...(remote.settings ?? {}) },
   };
 };
@@ -994,6 +999,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notify('Dados atualizados', 'success');
   };
 
+  const saveWhatsAppTemplate: AppContextValue['saveWhatsAppTemplate'] = (tpl) => {
+    update((draft) => {
+      if (!Array.isArray(draft.whatsAppTemplates)) draft.whatsAppTemplates = [];
+      const index = draft.whatsAppTemplates.findIndex((t) => t.id === tpl.id);
+      if (index >= 0) draft.whatsAppTemplates[index] = tpl;
+      else draft.whatsAppTemplates.push(tpl);
+    });
+    notify('Modelo salvo', 'success');
+  };
+
+  const deleteWhatsAppTemplate: AppContextValue['deleteWhatsAppTemplate'] = (id) => {
+    update((draft) => {
+      draft.whatsAppTemplates = (draft.whatsAppTemplates ?? []).filter((t) => t.id !== id);
+    });
+    notify('Modelo excluído', 'success');
+  };
+
   const toggleTag: AppContextValue['toggleTag'] = (volunteerId, tagId) => {
     update((draft) => {
       const vol = draft.volunteers.find((v) => v.id === volunteerId);
@@ -1377,6 +1399,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveForm,
     saveTerm,
     saveSettings,
+    saveWhatsAppTemplate,
+    deleteWhatsAppTemplate,
     submitPublicForm,
     addFormField,
     updateFormField,

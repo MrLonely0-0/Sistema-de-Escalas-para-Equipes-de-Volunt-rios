@@ -426,7 +426,8 @@ app.post('/broadcast', requireAdmin, async (req, res) => {
     const text = String(body.text ?? '').trim();
     const recipients = Array.isArray(body.recipients) ? body.recipients : [];
 
-    if (!text) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
+    const hasOwnText = recipients.some((r) => String(r?.text ?? '').trim());
+    if (!text && !hasOwnText) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
     if (text.length > MAX_TEXT) return res.status(400).json({ error: `Mensagem muito longa (máx. ${MAX_TEXT} caracteres).` });
     if (!recipients.length) return res.status(400).json({ error: 'Selecione pelo menos uma pessoa.' });
     if (recipients.length > MAX_RECIPIENTS) {
@@ -463,6 +464,64 @@ app.post('/broadcast', requireAdmin, async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, 'falha no envio em massa');
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+/**
+ * Envia uma mensagem para UMA pessoa (botão "Cobrar", aviso de aprovação etc.).
+ * Se o WhatsApp está conectado, sai na hora; se falhar ou estiver desconectado,
+ * entra na fila e o consumidor tenta de novo (até MAX_ATTEMPTS).
+ * Body: { text, phone, name?, volunteerId? }
+ */
+app.post('/send', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const text = String(body.text ?? '').trim();
+    const phone = String(body.phone ?? '').trim();
+    if (!text) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
+    if (!phone) return res.status(400).json({ error: 'Informe o telefone de quem vai receber.' });
+    if (text.length > MAX_TEXT) return res.status(400).json({ error: `Mensagem muito longa (máx. ${MAX_TEXT} caracteres).` });
+
+    const church = await resolveChurch();
+    const { data: churchRow } = await sb.from('churches').select('name').eq('id', church).maybeSingle();
+    const churchName = churchRow?.name ?? CHURCH_SLUG;
+
+    const { rows, invalid } = prepareRecipients({
+      recipients: [{ name: body.name, phone, volunteerId: body.volunteerId, text }],
+      text,
+      churchName,
+      appUrl: APP_URL,
+    });
+    if (!rows.length) {
+      return res.status(400).json({ error: invalid[0]?.reason === 'mensagem vazia' ? 'Mensagem vazia.' : 'Telefone inválido — use DDD + número.', invalid });
+    }
+    const row = rows[0];
+
+    // 1) caminho rápido: conectado, manda agora
+    if (sock && state.status === 'connected') {
+      const result = await sendText({
+        sb,
+        sock,
+        churchId: church,
+        phone: row.recipient_phone,
+        text: row.message_body,
+        volunteerId: row.volunteer_id,
+        logger,
+        eventTitle: 'Mensagem do app',
+      });
+      if (result.ok) {
+        void persistStatus();
+        return res.json({ ok: true, sent: 1, queued: 0, channel: 'direct' });
+      }
+      logger.warn({ error: result.error }, 'envio direto falhou — indo para a fila');
+    }
+
+    // 2) sem conexão (ou falhou): entra na fila e o consumidor tenta de novo
+    const { queued } = await insertBroadcast({ sb, churchId: church, rows, logger });
+    res.json({ ok: true, sent: 0, queued, channel: 'queue', connected: state.status === 'connected' });
+  } catch (err) {
+    logger.error({ err }, 'falha ao enviar mensagem única');
     res.status(500).json({ error: String(err?.message ?? err) });
   }
 });

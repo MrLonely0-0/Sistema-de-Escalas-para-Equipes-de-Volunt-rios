@@ -69,11 +69,18 @@ export const prepareRecipients = ({ recipients, text, churchName = '', appUrl = 
     seen.add(phone);
 
     const volunteerId = raw?.volunteerId ? String(raw.volunteerId) : null;
+    // cada pessoa pode ter um texto próprio (ex.: mensagem com o culto dela);
+    // sem texto próprio, usa o texto comum do envio
+    const body = renderTemplate(raw?.text ? raw.text : text, { name, churchName, appUrl }).trim();
+    if (!body) {
+      invalid.push({ phone, name, reason: 'mensagem vazia' });
+      continue;
+    }
     rows.push({
       volunteer_id: volunteerId,
       recipient_name: name || null,
       recipient_phone: phone,
-      message_body: renderTemplate(text, { name, churchName, appUrl }),
+      message_body: body,
       dedupe_key: dedupePrefix ? `${dedupePrefix}:${volunteerId || phone}` : null,
     });
   }

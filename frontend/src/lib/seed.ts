@@ -992,6 +992,7 @@ Declaro que li e compreendi integralmente o presente termo e concordo com seus t
       remindTime: '09:00',
     },
     songs,
+    whatsAppTemplates: [],
   };
 }
 
@@ -1017,5 +1018,6 @@ export const emptySeed = (): DB => {
     swaps: [],
     notifications: [],
     songs: [],
+    whatsAppTemplates: [],
   };
 };
