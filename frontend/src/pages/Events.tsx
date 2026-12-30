@@ -103,7 +103,7 @@ export const Events: React.FC = () => {
       return Array.from({ length: quantity }, () => ({
         id: uid('slot'),
         roleId,
-        departmentId: r?.departmentId || db.departments[0].id,
+        departmentId: r?.departmentId || db.departments[0]?.id || '',
         status: 'open' as const,
       }));
     });

@@ -210,9 +210,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const skipSaveRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** quantos registros vieram do banco — usado para não salvar um estado vazio por cima */
+  const hydratedRef = useRef({ volunteers: 0, departments: 0, hydrated: false });
+  const wipeGuardRef = useRef(false);
+
   const applyRemote = useCallback((state: DB, version: number) => {
     skipSaveRef.current = true;
     versionRef.current = version;
+    hydratedRef.current = {
+      volunteers: state.volunteers?.length ?? 0,
+      departments: state.departments?.length ?? 0,
+      hydrated: true,
+    };
     setDb(state);
     setTimeout(() => {
       skipSaveRef.current = false;
@@ -241,6 +250,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } catch {
           /* quem não é líder não vê a triagem */
+        }
+        // rede de segurança: se o JSON veio sem voluntários/ministérios (estado
+        // corrompido ou salvo por engano), tenta recuperar das tabelas normalizadas
+        if (!state.volunteers.length) {
+          try {
+            const { data: rescue } = await supabase.rpc('bootstrap_state', { p_church: church });
+            const recovered = hydrateState(rescue as Partial<DB>);
+            if (recovered.volunteers.length) {
+              state.volunteers = recovered.volunteers;
+              if (!state.departments.length) state.departments = recovered.departments;
+              if (!state.roles.length) state.roles = recovered.roles;
+              if (!state.tags.length) state.tags = recovered.tags;
+            }
+          } catch {
+            /* nada a recuperar */
+          }
         }
         return { state, version: row.version ?? 1 };
       }
@@ -363,6 +388,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       if (!supabase) return;
+      // trava anti-acidente: nunca grava por cima do banco um estado que perdeu
+      // todos os voluntários/ministérios que existiam quando a tela carregou
+      const counts = {
+        volunteers: dbRef.current.volunteers?.length ?? 0,
+        departments: dbRef.current.departments?.length ?? 0,
+      };
+      const wouldWipe =
+        (hydratedRef.current.volunteers > 0 && counts.volunteers === 0) ||
+        (hydratedRef.current.departments > 0 && counts.departments === 0);
+      if (wouldWipe) {
+        if (!wipeGuardRef.current) {
+          wipeGuardRef.current = true;
+          notify(
+            'Salvamento bloqueado: os dados chegaram vazios (sem voluntários ou ministérios). Nada foi apagado — recarregue a página.',
+            'danger',
+          );
+        }
+        return;
+      }
       const { data, error } = await supabase.rpc('save_state', {
         p_church: churchId,
         p_data: dbRef.current,
@@ -1274,7 +1318,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const submitPublicForm: AppContextValue['submitPublicForm'] = (answers) => {
     const id = uid('vol');
     const depName = answers.f_dep;
-    const departmentId = db.departments.find((d) => d.name === depName)?.id || db.departments[0].id;
+    const departmentId = db.departments.find((d) => d.name === depName)?.id || db.departments[0]?.id || '';
     const firstRole = db.roles.find((r) => r.departmentId === departmentId)?.id;
     update((draft) => {
       const vol: Volunteer = {

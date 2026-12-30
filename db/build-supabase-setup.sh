@@ -49,4 +49,22 @@ awk '/>>> WHATSAPP-QUEUE-START/{flag=1; next} /<<< WHATSAPP-QUEUE-END/{flag=0} f
   echo
   cat /tmp/wa-section.sql
 } > para-colar/04-whatsapp-fila.sql
-echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql, 04-whatsapp-fila.sql)"
+# conversas do WhatsApp (histórico lido dentro do app)
+awk '/>>> WHATSAPP-CHAT-START/{flag=1; next} /<<< WHATSAPP-CHAT-END/{flag=0} flag' schema.sql > /tmp/wa-chat.sql
+{
+  echo "-- ============================================================================"
+  echo "-- MEPB · Voluntários — CONVERSAS DO WHATSAPP DENTRO DO APP"
+  echo "-- ----------------------------------------------------------------------------"
+  echo "-- Só precisa deste arquivo quem JÁ rodou o 01-supabase-setup.sql antes desta"
+  echo "-- versão (quem roda o 01 agora já tem tudo). É idempotente."
+  echo "-- Cole no SQL Editor do Supabase e clique em Run."
+  echo "--"
+  echo "-- Cria: chat_messages (mensagens que entram e saem do número conectado)"
+  echo "--       e a política de leitura para ADM Master/ADM."
+  echo "-- GERADO por db/build-supabase-setup.sh (recorte do schema.sql)."
+  echo "-- ============================================================================"
+  echo
+  cat /tmp/wa-chat.sql
+} > para-colar/05-conversas-whatsapp.sql
+
+echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql, 04-whatsapp-fila.sql, 05-conversas-whatsapp.sql)"

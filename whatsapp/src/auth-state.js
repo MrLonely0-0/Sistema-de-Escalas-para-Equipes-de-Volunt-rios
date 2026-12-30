@@ -27,7 +27,13 @@ export const useSupabaseAuthState = async (sb, churchId, logger) => {
   const persist = () => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (saving) return;
+      // se já existe um upsert em andamento, tenta de novo em seguida: antes a
+      // alteração era descartada e a sessão ficava pela metade (era uma das
+      // causas de "desconectou sozinho")
+      if (saving) {
+        persist();
+        return;
+      }
       saving = true;
       try {
         const payload = {

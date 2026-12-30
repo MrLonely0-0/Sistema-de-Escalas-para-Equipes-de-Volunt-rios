@@ -152,6 +152,9 @@ app (React)  ──►  notification_queue (Supabase)  ──►  worker (este s
 | POST | `/run` | ADM Master/ADM | roda o ciclo agora (agenda + tenta enviar) |
 | POST | `/send` | ADM Master/ADM | uma pessoa: `{ phone, text, name?, volunteerId? }` (na hora ou na fila) |
 | POST | `/broadcast` | ADM Master/ADM | em massa: `{ text, recipients: [{name, phone, volunteerId, text?}], dedupePrefix? }` → entra na fila |
+| GET | `/chats` | ADM Master/ADM | conversas (última mensagem de cada número) |
+| GET | `/chats/messages?jid=` | ADM Master/ADM | histórico de uma conversa |
+| POST | `/chats/send` | ADM Master/ADM | responde uma conversa `{ jid \| phone, text }` |
 
 Autenticação: `Authorization: Bearer <jwt do Supabase>` **ou** `x-api-key: <WORKER_API_KEY>`
 (quando a variável está definida, para cron/CI).
@@ -163,5 +166,12 @@ Autenticação: `Authorization: Bearer <jwt do Supabase>` **ou** `x-api-key: <WO
 
 ### Banco
 
-Rode `db/para-colar/04-whatsapp-fila.sql` no SQL Editor (quem instala do zero já tem
-tudo no `01-supabase-setup.sql`).
+Rode `db/para-colar/04-whatsapp-fila.sql` e `db/para-colar/05-conversas-whatsapp.sql` no SQL
+Editor (quem instala do zero já tem tudo no `01-supabase-setup.sql`).
+
+### Conversas dentro do app
+
+O worker escuta `messages.upsert` e grava cada mensagem (recebida ou enviada) em
+`chat_messages` — é o que a aba **WhatsApp → Conversas** mostra. Limites:
+histórico começa no pareamento (o WhatsApp Web não entrega conversas antigas), grupos e
+status são ignorados, e mensagens sem texto (reação/recibo) não entram.

@@ -34,6 +34,21 @@ export interface BroadcastResult {
 
 export const whatsappServiceEnabled = Boolean(WHATSAPP_SERVICE_URL);
 
+/** erro com o status HTTP, para distinguir "desconectado" de "serviço fora do ar" */
+export class WhatsAppRequestError extends Error {
+  status?: number;
+  disconnected: boolean;
+  network: boolean;
+
+  constructor(message: string, options: { status?: number; disconnected?: boolean; network?: boolean } = {}) {
+    super(message);
+    this.name = 'WhatsAppRequestError';
+    this.status = options.status;
+    this.disconnected = Boolean(options.disconnected);
+    this.network = Boolean(options.network);
+  }
+}
+
 const base = WHATSAPP_SERVICE_URL.replace(/\/+$/, '');
 
 const authHeader = async () => {
@@ -56,10 +71,19 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   } catch {
     // no Render gratuito o serviço dorme depois de ~15 min: a primeira chamada
     // acorda ele e pode estourar antes da resposta
-    throw new Error('Não consegui falar com o serviço de WhatsApp. Ele pode estar acordando — tente de novo em 30 segundos.');
+    throw new WhatsAppRequestError(
+      'Não consegui falar com o serviço de WhatsApp. Ele pode estar acordando — tente de novo em 30 segundos.',
+      { network: true },
+    );
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((body as { error?: string })?.error || `Falha (${res.status})`);
+  if (!res.ok) {
+    const detail = body as { error?: string; disconnected?: boolean };
+    throw new WhatsAppRequestError(detail?.error || `Falha (${res.status})`, {
+      status: res.status,
+      disconnected: detail?.disconnected,
+    });
+  }
   return body as T;
 };
 
@@ -117,6 +141,42 @@ export const sendWhatsAppNow = (payload: {
   volunteerId?: string;
 }) =>
   request<SingleSendResult>('/send', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+/* ------------------------------------------------------------------ */
+/* Conversas (aba WhatsApp → Conversas)                                */
+/* ------------------------------------------------------------------ */
+
+export interface ChatSummary {
+  jid: string;
+  phone: string;
+  name: string;
+  lastBody: string;
+  lastDirection: 'in' | 'out';
+  lastAt: string;
+  count: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  jid: string;
+  phone: string;
+  body: string;
+  direction: 'in' | 'out';
+  push_name?: string | null;
+  created_at: string;
+}
+
+export const fetchWhatsAppChats = () => request<{ chats: ChatSummary[] }>('/chats');
+
+export const fetchWhatsAppChatMessages = (jid: string) =>
+  request<{ messages: ChatMessage[] }>(`/chats/messages?jid=${encodeURIComponent(jid)}`);
+
+/** responde dentro da conversa (sai pelo número da igreja) */
+export const sendWhatsAppChat = (payload: { jid?: string; phone?: string; text: string }) =>
+  request<{ ok: boolean; message: ChatMessage | null }>('/chats/send', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

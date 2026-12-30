@@ -49,6 +49,7 @@ export const Settings: React.FC = () => {
     resolvePasswordReset,
     changePassword,
     updateVolunteer,
+    refreshState,
   } = useApp();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const cloudDb = cloudMode;
@@ -588,6 +589,24 @@ export const Settings: React.FC = () => {
         <div className="grid side mt-20">
           <Card pad>
             <SectionTitle title="Meu perfil" sub="Seus dados de acesso e liderança" />
+            {!me && (
+              <div
+                className="au-alert"
+                style={{ background: 'var(--gold-050, #fbf4e4)', color: 'var(--gold-ink, #6b5320)', marginBottom: 12 }}
+              >
+                <ShieldCheck size={16} />
+                <span>
+                  Seu login ainda não está ligado a um cadastro de voluntário, por isso os campos aparecem vazios.{' '}
+                  <strong>Recarregue os dados</strong> — se continuar assim, o cadastro precisa ser refeito em
+                  Voluntários.
+                </span>
+              </div>
+            )}
+            {!me && (
+              <Btn size="sm" variant="outline" icon={<RefreshCw size={14} />} onClick={() => void refreshState()}>
+                Recarregar dados do banco
+              </Btn>
+            )}
             <div className="row gap-16">
               {me ? <PhotoPicker volunteer={me} size={64} /> : <Avatar name="?" size={64} />}
               <div>
@@ -1049,9 +1068,31 @@ export const Settings: React.FC = () => {
                 ? 'As variáveis do Supabase estão configuradas nesta build. O passo seguinte é trocar as leituras do store pelas tabelas do Postgres — o roteiro está em docs/banco-e-deploy.md.'
                 : 'Enquanto o Supabase não está ligado, tudo o que a equipe cadastra fica no navegador de cada pessoa. Baixe o backup com frequência: ele é o que permite migrar depois sem perder histórico.'}
             </p>
+            {cloudDb && db.volunteers.length === 0 && (
+              <div
+                className="au-alert mt-12"
+                style={{ background: 'var(--gold-050, #fbf4e4)', color: 'var(--gold-ink, #6b5320)' }}
+              >
+                <ShieldCheck size={16} />
+                <span>
+                  Nenhum voluntário carregado neste navegador. Se a lista deveria ter gente, clique em{' '}
+                  <strong>Recarregar do banco</strong> (nada é apagado ao recarregar).
+                </span>
+              </div>
+            )}
             <div className="row gap-8 wrap mt-16">
               <Btn variant="primary" icon={<Download size={15} />} onClick={exportBackup}>
                 Baixar backup completo (JSON)
+              </Btn>
+              <Btn
+                variant="outline"
+                icon={<RefreshCw size={15} />}
+                onClick={() => {
+                  void refreshState();
+                  notify('Recarregando do banco…', 'success');
+                }}
+              >
+                Recarregar do banco
               </Btn>
               <Btn variant="ghost" icon={<ExternalLink size={14} />} onClick={() => window.open('https://github.com/MrLonely0-0/Sistema-de-Escalas-para-Equipes-de-Volunt-rios/blob/main/docs/banco-e-deploy.md', '_blank')}>
                 Como ligar o banco

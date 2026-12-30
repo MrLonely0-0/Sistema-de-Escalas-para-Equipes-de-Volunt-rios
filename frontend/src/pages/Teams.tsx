@@ -34,7 +34,7 @@ export const Teams: React.FC = () => {
             variant="primary"
             icon={<Plus size={16} />}
             onClick={() =>
-              setTeamDraft({ id: uid('team'), name: '', departmentId: db.departments[0].id, memberIds: [], note: '' })
+              setTeamDraft({ id: uid('team'), name: '', departmentId: db.departments[0]?.id ?? '', memberIds: [], note: '' })
             }
           >
             Novo time

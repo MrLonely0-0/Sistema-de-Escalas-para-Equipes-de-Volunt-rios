@@ -40,6 +40,8 @@ import {
   prepareRecipients,
   sanitizePrefix,
 } from './broadcast.js';
+import { isDirectChat, listChats, listMessages, phoneFromJid, storeMessage } from './chat.js';
+import { normalizePhone } from './templates.js';
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 const PORT = Number(process.env.PORT || 3000);
@@ -83,6 +85,30 @@ let sock = null;
 let churchId = process.env.CHURCH_ID || null;
 let meta = { sent: {}, events: {} };
 let reconnecting = false;
+/** impede duas sessões ao mesmo tempo (o que derruba o pareamento) */
+let starting = false;
+
+/** telefone → id do voluntário (para ligar a conversa ao cadastro) */
+let volunteerByPhone = { at: 0, map: new Map() };
+const volunteerIdFor = async (phone) => {
+  const clean = String(phone ?? '').replace(/\D/g, '');
+  if (!clean) return null;
+  try {
+    if (Date.now() - volunteerByPhone.at > 5 * 60_000) {
+      const church = await resolveChurch();
+      const { data } = await sb.from('church_state').select('data').eq('church_id', church).maybeSingle();
+      const map = new Map();
+      for (const v of data?.data?.volunteers ?? []) {
+        const digits = String(v.phone ?? '').replace(/\D/g, '');
+        if (digits) map.set(digits, v.id);
+      }
+      volunteerByPhone = { at: Date.now(), map };
+    }
+    return volunteerByPhone.map.get(clean) ?? volunteerByPhone.map.get(clean.replace(/^55/, '')) ?? null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Guarda o status no banco (whatsapp_session id='status') para o app conseguir
@@ -122,6 +148,16 @@ const resolveChurch = async () => {
 /* conexão WhatsApp                                                    */
 /* ------------------------------------------------------------------ */
 const startSocket = async () => {
+  if (starting) return;
+  starting = true;
+  try {
+    await startSocketInner();
+  } finally {
+    starting = false;
+  }
+};
+
+const startSocketInner = async () => {
   const church = await resolveChurch();
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
   const { state: authState, saveCreds, clear } = await useSupabaseAuthState(sb, church, logger);
@@ -139,6 +175,31 @@ const startSocket = async () => {
   });
 
   sock.ev.on('creds.update', saveCreds);
+
+  /**
+   * Conversas dentro do app: guarda o que entra (e o que sai por este número)
+   * em `chat_messages`, para a liderança ler na aba WhatsApp.
+   */
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    try {
+      const church = await resolveChurch();
+      for (const message of messages ?? []) {
+        const jid = message?.key?.remoteJid;
+        if (!isDirectChat(jid)) continue;
+        const volunteerId = await volunteerIdFor(phoneFromJid(jid));
+        await storeMessage({
+          sb,
+          churchId: church,
+          logger,
+          message,
+          direction: message?.key?.fromMe ? 'out' : 'in',
+          volunteerId,
+        });
+      }
+    } catch (err) {
+      logger.debug({ err }, 'não foi possível registrar a conversa');
+    }
+  });
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
@@ -169,7 +230,10 @@ const startSocket = async () => {
 
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      const loggedOut = code === DisconnectReason.loggedOut || code === 401;
+      // 401/403/411 = sessão inválida no celular; 440 = outra sessão assumiu
+      // (nesse caso basta reconectar, sem apagar as credenciais)
+      const loggedOut =
+        code === DisconnectReason.loggedOut || code === 401 || code === 403 || code === 411;
       state.status = loggedOut ? 'disconnected' : 'starting';
       state.qrDataUrl = null;
       state.lastError = lastDisconnect?.error?.message ?? null;
@@ -254,6 +318,42 @@ setInterval(async () => {
     logger.warn({ err }, 'falha ao drenar a fila');
   }
 }, QUEUE_INTERVAL);
+
+/**
+ * Encerra a sessão atual (sem apagar as credenciais). Usado antes de abrir uma
+ * nova: manter duas conexões com o mesmo pareamento derruba a sessão.
+ */
+const closeSocket = async () => {
+  if (!sock) return;
+  try {
+    sock.ev?.removeAllListeners?.('messages.upsert');
+    sock.end?.(undefined);
+  } catch {
+    /* já estava fechado */
+  }
+  sock = null;
+};
+
+/**
+ * Vigia: se o status diz "conectado" mas o socket morreu, ou ficou muito tempo
+ * em "starting" sem pareamento, reinicia. É o que mantém a sessão de pé no
+ * plano free do Render, onde o serviço dorme e acorda.
+ */
+let lastWatchdogAt = 0;
+setInterval(async () => {
+  if (state.status === 'connected' && !sock) {
+    logger.warn('status conectado sem socket — reiniciando');
+    state.status = 'starting';
+    void persistStatus();
+    void bootSocket();
+    return;
+  }
+  if (state.status === 'starting' && Date.now() - lastWatchdogAt > 90_000) {
+    lastWatchdogAt = Date.now();
+    logger.warn('sessão parada em starting — reiniciando');
+    void bootSocket();
+  }
+}, 60_000);
 
 /* ------------------------------------------------------------------ */
 /* API                                                                 */
@@ -393,16 +493,21 @@ app.post('/connect', requireAdmin, async (_req, res) => {
     if (state.status === 'connected') {
       return res.json({ ok: true, status: state.status, alreadyConnected: true });
     }
+    // uma sessão só: duas ao mesmo tempo invalidam o pareamento no celular
+    await closeSocket();
     state.status = 'starting';
     state.qrDataUrl = null;
     state.lastError = null;
+    state.hint = null;
     await startSocket();
     void persistStatus();
     res.json({ ok: true, status: state.status });
   } catch (err) {
+    const { lastError, hint } = diagnose(err);
     state.status = 'error';
-    state.lastError = String(err?.message ?? err);
-    res.status(500).json({ error: state.lastError });
+    state.lastError = lastError;
+    state.hint = hint;
+    res.status(500).json({ error: lastError, hint });
   }
 });
 
@@ -498,30 +603,121 @@ app.post('/send', requireAdmin, async (req, res) => {
     }
     const row = rows[0];
 
-    // 1) caminho rápido: conectado, manda agora
-    if (sock && state.status === 'connected') {
-      const result = await sendText({
-        sb,
-        sock,
-        churchId: church,
-        phone: row.recipient_phone,
-        text: row.message_body,
-        volunteerId: row.volunteer_id,
-        logger,
-        eventTitle: 'Mensagem do app',
+    if (!sock || state.status !== 'connected') {
+      return res.status(409).json({
+        error: 'O WhatsApp da igreja está desconectado. Abra a aba WhatsApp, leia o QR Code e tente de novo.',
+        disconnected: true,
+        status: state.status,
       });
-      if (result.ok) {
-        void persistStatus();
-        return res.json({ ok: true, sent: 1, queued: 0, channel: 'direct' });
-      }
-      logger.warn({ error: result.error }, 'envio direto falhou — indo para a fila');
     }
 
-    // 2) sem conexão (ou falhou): entra na fila e o consumidor tenta de novo
+    const result = await sendText({
+      sb,
+      sock,
+      churchId: church,
+      phone: row.recipient_phone,
+      text: row.message_body,
+      volunteerId: row.volunteer_id,
+      logger,
+      eventTitle: 'Mensagem do app',
+    });
+
+    if (result.ok) {
+      // aparece também na aba Conversas
+      await storeMessage({
+        sb,
+        churchId: church,
+        logger,
+        volunteerId: row.volunteer_id,
+        direction: 'out',
+        message: {
+          key: { remoteJid: `${row.recipient_phone}@s.whatsapp.net`, id: result.id ?? null, fromMe: true },
+          message: { conversation: row.message_body },
+          messageTimestamp: Math.floor(Date.now() / 1000),
+        },
+      });
+      void persistStatus();
+      return res.json({ ok: true, sent: 1, queued: 0, channel: 'direct' });
+    }
+
+    // falhou no envio direto: fila tenta de novo (até MAX_ATTEMPTS)
+    logger.warn({ error: result.error }, 'envio direto falhou — indo para a fila');
     const { queued } = await insertBroadcast({ sb, churchId: church, rows, logger });
-    res.json({ ok: true, sent: 0, queued, channel: 'queue', connected: state.status === 'connected' });
+    res.json({ ok: true, sent: 0, queued, channel: 'queue', connected: true, error: result.error });
   } catch (err) {
     logger.error({ err }, 'falha ao enviar mensagem única');
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Conversas (aba WhatsApp → Conversas)                                */
+/* ------------------------------------------------------------------ */
+app.get('/chats', requireAdmin, async (_req, res) => {
+  try {
+    const church = await resolveChurch();
+    res.json({ chats: await listChats({ sb, churchId: church }) });
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+app.get('/chats/messages', requireAdmin, async (req, res) => {
+  try {
+    const jid = String(req.query.jid ?? '');
+    if (!isDirectChat(jid)) return res.status(400).json({ error: 'conversa inválida' });
+    const church = await resolveChurch();
+    res.json({ messages: await listMessages({ sb, churchId: church, jid }) });
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+app.post('/chats/send', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    const text = String(body.text ?? '').trim();
+    const jid = String(body.jid ?? '');
+    const phone = normalizePhone(body.phone || phoneFromJid(jid));
+    if (!text) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
+    if (!phone) return res.status(400).json({ error: 'Conversa sem telefone.' });
+    if (!sock || state.status !== 'connected') {
+      return res.status(409).json({
+        error: 'O WhatsApp da igreja está desconectado. Leia o QR Code na aba WhatsApp para voltar a enviar.',
+        disconnected: true,
+      });
+    }
+
+    const church = await resolveChurch();
+    const volunteerId = await volunteerIdFor(phone);
+    const result = await sendText({
+      sb,
+      sock,
+      churchId: church,
+      phone,
+      text,
+      volunteerId,
+      logger,
+      eventTitle: 'Conversa pelo app',
+    });
+    if (!result.ok) return res.status(502).json({ error: result.error ?? 'falha ao enviar' });
+
+    const stored = await storeMessage({
+      sb,
+      churchId: church,
+      logger,
+      volunteerId,
+      direction: 'out',
+      message: {
+        key: { remoteJid: `${phone}@s.whatsapp.net`, id: result.id ?? null, fromMe: true },
+        message: { conversation: text },
+        messageTimestamp: Math.floor(Date.now() / 1000),
+      },
+    });
+
+    res.json({ ok: true, message: stored });
+  } catch (err) {
+    logger.error({ err }, 'falha ao enviar pela conversa');
     res.status(500).json({ error: String(err?.message ?? err) });
   }
 });
