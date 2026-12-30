@@ -170,6 +170,23 @@ def main() -> int:
                      where q.action_token = '{token}' and sw.status = 'open'""", show=True)
             run(cur, "whatsapp: token inexistente",
                 "select wa_token_info('nao-existe')->>'ok'", show=True)
+
+            # conversas dentro do app (chat_messages)
+            run(cur, "whatsapp: gravar conversa recebida",
+                f"""insert into chat_messages (church_id, jid, phone, direction, body, push_name, wa_id)
+                    select church_id, '5581999998888@s.whatsapp.net', '5581999998888', 'in',
+                           'Bom dia!', 'Ana', 'WA-1' from notification_queue limit 1""")
+            run(cur, "whatsapp: conversa visível para o ADM",
+                "select count(*) from chat_messages where wa_id = 'WA-1'", show=True)
+            run(cur, "whatsapp: wa_id único impede duplicata",
+                """do $$ begin
+                     insert into chat_messages (church_id, jid, phone, direction, body, wa_id)
+                     select church_id, '5581999998888@s.whatsapp.net', '5581999998888', 'in', 'de novo', 'WA-1'
+                       from chat_messages limit 1;
+                     raise exception 'deveria ter barrado';
+                   exception when unique_violation then
+                     raise notice 'ok: duplicata barrada';
+                   end $$""")
         else:
             print("[FALHA] whatsapp: não foi possível criar a mensagem de teste")
 

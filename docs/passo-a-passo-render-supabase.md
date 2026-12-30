@@ -335,9 +335,13 @@ Depois de conectar, use a aba **WhatsApp** (menu lateral, só para ADM):
 > Quem não tem número aparece no cartão **Quem está alcançável** com o atalho *cadastrar*.
 > Cada pessoa também pode salvar o próprio número em **Minha conta**.
 
-5. **Seus modelos**: escreva a mensagem, clique em **Salvar texto como modelo**, dê um nome e
+5. **Conversas dentro do app**: rode o `05-conversas-whatsapp.sql` no SQL Editor (só se o seu
+   banco é de antes desta versão) e abra a aba **WhatsApp → Conversas**. Tudo o que chegar e
+   sair pelo número da igreja aparece ali; clique na conversa para ler e responder. O histórico
+   começa a contar a partir do pareamento — o WhatsApp não entrega conversas antigas.
+6. **Seus modelos**: escreva a mensagem, clique em **Salvar texto como modelo**, dê um nome e
    ele fica na lista *Meus modelos* — depois é só clicar e enviar.
-6. Os botões **Cobrar** (Disponibilidade) e **Chamar no WhatsApp** (Configurações → Acessos)
+7. Os botões **Cobrar** (Disponibilidade) e **Chamar no WhatsApp** (Configurações → Acessos)
    agora enviam pelo número conectado, sem abrir aba do WhatsApp. O ícone **↗** em cada linha
    continua abrindo o WhatsApp do seu aparelho, se preferir.
 

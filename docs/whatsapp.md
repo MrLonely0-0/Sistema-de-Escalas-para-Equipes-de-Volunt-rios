@@ -335,3 +335,52 @@ Cada pessoa ajusta o próprio WhatsApp em **Configurações → Minha conta** (o
 perfil* grava no banco). A liderança pode corrigir em **Voluntários → perfil da pessoa**.
 Quem está sem número aparece na aba WhatsApp com atalho direto para completar o cadastro —
 e não entra no envio até cadastrar.
+
+## 11. Conversas dentro do app (aba WhatsApp → Conversas)
+
+A liderança não precisa mais pegar o celular da igreja para ler as respostas.
+
+| Peça | O que faz |
+| :--- | :--- |
+| `messages.upsert` no worker | grava cada mensagem que **entra** e que **sai** do número em `chat_messages` |
+| `GET /chats` | lista de conversas (última mensagem, contagem, horário) |
+| `GET /chats/messages?jid=` | histórico de uma conversa (mais recente por último) |
+| `POST /chats/send` | resposta pela própria tela — sai pelo número da igreja |
+
+Na aba, o cartão **Conversas** lista os números; clicar abre o histórico em bolhas
+(recebida à esquerda, enviada à direita) e o campo de resposta no rodapé. A lista se
+atualiza sozinha (15 s) e a conversa aberta também (8 s).
+
+**Limites honestos:**
+
+* o histórico começa **no pareamento** — o WhatsApp Web (multi-device) não entrega
+  conversas anteriores ao QR Code;
+* grupos, listas de transmissão e status são ignorados (só conversa direta);
+* mensagens sem texto (reação, recibo de leitura, "digitando") não entram; áudio, foto,
+  vídeo, documento e figurinha entram como marcador (`🎤 Mensagem de voz`, `📷 Foto`…);
+* mensagem repetida (reconexão do Baileys) não duplica: índice único em `wa_id`.
+
+### 11.1 Tabela `chat_messages` (arquivo `05-conversas-whatsapp.sql`)
+
+| Coluna | Para que serve |
+| :--- | :--- |
+| `jid` | conversa no formato `55DDDNÚMERO@s.whatsapp.net` |
+| `direction` | `in` (recebida) ou `out` (enviada pelo número da igreja) |
+| `body` | texto da mensagem |
+| `push_name` | nome que o contato usa no WhatsApp |
+| `wa_id` | id da mensagem no WhatsApp (evita duplicata) |
+| `volunteer_id` | ligação com o cadastro, quando o telefone bate |
+
+Quem escreve é o worker (`service_role`); o navegador só lê, e apenas ADM Master/ADM
+(política `chat_messages_read`).
+
+### 11.2 Quando a conexão cai
+
+* **`POST /send` e `POST /chats/send` devolvem 409** com a mensagem "WhatsApp desconectado"
+  em vez de fingir que enviou. O app mostra esse aviso e **não** joga mais a pessoa para o
+  `wa.me` sem explicação (isso só acontece quando o serviço está fora do ar/dormindo).
+* **`POST /connect` fecha a sessão anterior antes de abrir outra** — duas conexões com o
+  mesmo pareamento derrubam a sessão, era a causa da "instabilidade".
+* Um **vigia** roda a cada 60 s: se o status diz `connected` mas o socket morreu, ou se a
+  sessão fica parada em `starting`, o worker reinicia sozinho.
+* Mensagens que estavam na fila saem assim que o WhatsApp volta (jitter de 4–9 s).

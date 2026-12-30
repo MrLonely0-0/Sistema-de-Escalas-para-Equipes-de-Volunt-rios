@@ -1,5 +1,11 @@
 import { isValidPhone, openWhatsApp } from './whatsapp';
-import { sendWhatsAppNow, whatsappServiceEnabled, type BroadcastRecipient, broadcastWhatsApp } from './whatsappService';
+import {
+  WhatsAppRequestError,
+  sendWhatsAppNow,
+  whatsappServiceEnabled,
+  type BroadcastRecipient,
+  broadcastWhatsApp,
+} from './whatsappService';
 
 /**
  * Entrega de mensagem única e em lote com um caminho só:
@@ -41,8 +47,11 @@ export const deliverWhatsApp = async ({
         ? { channel: 'api', label: 'Mensagem enviada pelo WhatsApp da igreja' }
         : { channel: 'queue', label: 'Mensagem na fila — sai em até 30 segundos' };
     } catch (err) {
+      // WhatsApp desconectado é diferente de "serviço fora do ar": aqui avisamos
+      // e NÃO jogamos a pessoa para o wa.me (era o que confundia a liderança)
+      if (err instanceof WhatsAppRequestError && err.disconnected) throw err;
       if (!allowLinkFallback) throw err;
-      // serviço dormindo/desconectado: segue pelo link para não travar a liderança
+      // serviço dormindo/instável: segue pelo link para não travar a liderança
     }
   }
   openWhatsApp(phone, text);

@@ -125,6 +125,7 @@ export function generateSchedule(
         let event = draft.events.find((e) => e.date === date && e.templateId === tpl.id);
         if (!event) {
           const dep = draft.departments[0];
+          if (!dep) return;
           event = {
             id: uid('evt'),
             title: tpl.name,

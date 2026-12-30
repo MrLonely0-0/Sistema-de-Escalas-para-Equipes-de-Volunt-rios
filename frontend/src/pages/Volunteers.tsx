@@ -20,7 +20,7 @@ export const Volunteers: React.FC = () => {
   const [tag, setTag] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [credentials, setCredentials] = useState<null | { name: string; email: string; phone: string; password: string }>(null);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0].id, roleId: '', tagIds: [] as string[] });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0]?.id ?? '', roleId: '', tagIds: [] as string[] });
 
   const load = loadOf(db, monthKey(todayISO()));
 
@@ -87,7 +87,7 @@ export const Volunteers: React.FC = () => {
     setAddOpen(false);
     setCredentials({ name: v.name, email: res.email, phone: v.phone, password: res.tempPassword });
     notify('Voluntário cadastrado com acesso liberado', 'success');
-    setForm({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0].id, roleId: '', tagIds: [] });
+    setForm({ name: '', email: '', phone: '', birthDate: '', departmentId: db.departments[0]?.id ?? '', roleId: '', tagIds: [] });
   };
 
   const rolesForDep = db.roles.filter((r) => r.departmentId === form.departmentId);

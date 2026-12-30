@@ -355,6 +355,11 @@ export const WhatsAppMessenger: React.FC<{ title?: string; sub?: string }> = ({
             <Switch on={avoidRepeat} onChange={setAvoidRepeat} label="Não repetir hoje para quem já recebeu esta mensagem" />
           </div>
 
+          {!db.volunteers.length && (
+            <div className="tiny mt-10" style={{ fontWeight: 500, lineHeight: 1.6, color: 'var(--danger)' }}>
+              Nenhum voluntário carregado nesta tela. Vá em Configurações → Dados → Recarregar do banco.
+            </div>
+          )}
           {withoutPhone.length > 0 && (
             <div className="tiny mt-10" style={{ fontWeight: 500, color: 'var(--muted)', lineHeight: 1.6 }}>
               {withoutPhone.length} pessoa(s) sem WhatsApp cadastrado não entram no envio.{' '}

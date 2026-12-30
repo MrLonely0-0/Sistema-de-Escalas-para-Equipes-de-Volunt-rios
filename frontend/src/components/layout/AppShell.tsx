@@ -32,6 +32,7 @@ import {
 import { useApp, useLookups } from '../../lib/store';
 import { useTheme } from '../../lib/theme';
 import { Avatar, Btn, ToastHost } from '../ui';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { cn, formatDate, monthLabel, monthKey, todayISO } from '../../lib/utils';
 import seal from '../../assets/mepb-seal.png';
 
@@ -339,7 +340,9 @@ export const AppShell: React.FC = () => {
         </header>
 
         <main className="page">
-          <Outlet />
+          <ErrorBoundary key={location.pathname} compact>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
 

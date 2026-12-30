@@ -1,11 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageCircle, ShieldAlert, Smartphone } from 'lucide-react';
+import { Inbox, MessageCircle, MessagesSquare, ShieldAlert, Smartphone } from 'lucide-react';
 import { useApp } from '../lib/store';
-import { Avatar, Card, Chip, PageHead, SectionTitle } from '../components/ui';
+import { Avatar, Btn, Card, Chip, PageHead, SectionTitle, Tabs } from '../components/ui';
 import { WhatsAppConnect } from '../components/WhatsAppConnect';
 import { WhatsAppMessenger } from '../components/WhatsAppMessenger';
 import { WhatsAppLog } from '../components/WhatsAppLog';
+import { WhatsAppChats } from '../components/WhatsAppChats';
 import { isValidPhone } from '../lib/whatsapp';
 
 /**
@@ -15,6 +16,7 @@ import { isValidPhone } from '../lib/whatsapp';
  */
 export const WhatsApp: React.FC = () => {
   const { db, role } = useApp();
+  const [tab, setTab] = useState('mensagens');
 
   const reachable = useMemo(
     () => db.volunteers.filter((v) => v.status !== 'inactive' && isValidPhone(v.phone)),
@@ -33,6 +35,15 @@ export const WhatsApp: React.FC = () => {
         subtitle="Um número conectado por QR Code: lembretes de escala, boas-vindas e comunicados — sem custo por mensagem."
       />
 
+      <Tabs
+        tabs={[
+          { id: 'mensagens', label: 'Conexão e mensagens', icon: <Inbox size={15} /> },
+          { id: 'conversas', label: 'Conversas', icon: <MessagesSquare size={15} /> },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
       {role !== 'admin' && (
         <div className="au-alert" style={{ background: 'var(--gold-050, #fbf4e4)', color: 'var(--gold-ink, #6b5320)' }}>
           <ShieldAlert size={16} />
@@ -40,6 +51,42 @@ export const WhatsApp: React.FC = () => {
         </div>
       )}
 
+      {tab === 'conversas' && (
+        <div className="grid side mt-20">
+          <WhatsAppChats />
+          <div className="col gap-16">
+            <Card pad>
+              <SectionTitle title="Como as conversas aparecem aqui" />
+              <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.75 }}>
+                1. O WhatsApp precisa estar <strong>conectado</strong> (QR Code lido na aba de conexão).<br />
+                2. Tudo o que <strong>chega</strong> e o que <strong>sai</strong> pelo número da igreja é guardado no banco
+                e aparece nesta lista.<br />
+                3. Clique na conversa para ler e responder — a resposta sai pelo número da igreja.<br />
+                4. Conversas <strong>antigas</strong> (antes do pareamento) não são importadas: o WhatsApp Web não entrega
+                histórico retroativo.
+              </div>
+              <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
+                Quem responde pelo próprio celular (o número está no aparelho da igreja) também aparece aqui, desde que
+                o app esteja conectado.
+              </div>
+            </Card>
+            <Card pad>
+              <SectionTitle title="Bilhete do dia" />
+              <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.7 }}>
+                Se alguém avisar por aqui que não pode servir, registre a troca em <strong>Trocas</strong> — assim a
+                escala fica correta para todo mundo.
+              </div>
+              <div className="mt-12">
+                <Btn size="xs" variant="outline" icon={<MessageCircle size={13} />} onClick={() => setTab('mensagens')}>
+                  Enviar uma mensagem para a equipe
+                </Btn>
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === 'mensagens' && (
       <div className="grid side mt-20">
         <div className="col gap-16">
           <WhatsAppConnect />
@@ -87,7 +134,12 @@ export const WhatsApp: React.FC = () => {
                   e mais {withoutPhone.length - 8}…
                 </div>
               )}
-              {!withoutPhone.length && (
+              {!db.volunteers.length && (
+                <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.6, color: 'var(--danger)' }}>
+                  Nenhum voluntário carregado. Vá em Configurações → Dados → Recarregar do banco.
+                </div>
+              )}
+              {db.volunteers.length > 0 && !withoutPhone.length && (
                 <div className="tiny" style={{ fontWeight: 500 }}>
                   Todos os voluntários ativos têm WhatsApp cadastrado. 🎉
                 </div>
@@ -132,6 +184,7 @@ export const WhatsApp: React.FC = () => {
           </Card>
         </div>
       </div>
+      )}
     </>
   );
 };

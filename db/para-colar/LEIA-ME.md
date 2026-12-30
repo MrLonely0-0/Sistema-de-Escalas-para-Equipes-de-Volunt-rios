@@ -7,6 +7,7 @@ Esta pasta tem **tudo o que você cola no Supabase**, na ordem. Não precisa mon
 | **1** | `01-supabase-setup.sql` | Supabase → **SQL Editor** → New query | Cria tabelas, políticas (RLS), funções, views, bucket de fotos e os dados iniciais da igreja `mepb` |
 | **2** | `02-primeiro-acesso.sql` | Supabase → **SQL Editor** → New query | Vincula a conta **ve445360@gmail.com** como **ADM Master** |
 | 3 | `04-whatsapp-fila.sql` | Supabase → **SQL Editor** → New query | **Só para bancos antigos**: cria a fila de WhatsApp e os links de confirmar/troca. Quem roda o `01` agora já tem isso |
+| 4 | `05-conversas-whatsapp.sql` | Supabase → **SQL Editor** → New query | **Só para bancos antigos**: cria `chat_messages`, a tabela que faz as **conversas aparecerem dentro do app** (aba WhatsApp → Conversas). Quem roda o `01` agora já tem isso |
 
 ## Antes do arquivo 2
 

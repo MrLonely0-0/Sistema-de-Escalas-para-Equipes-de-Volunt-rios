@@ -196,7 +196,7 @@ export const sendText = async ({ sb, sock, churchId, phone, text, volunteerId = 
   if (!to) return { ok: false, error: 'sem telefone' };
   const jid = `${to}@s.whatsapp.net`;
   try {
-    await sock.sendMessage(jid, { text });
+    const sent = await sock.sendMessage(jid, { text });
     await sb.from('message_log').insert({
       church_id: churchId,
       volunteer_id: volunteerId,
@@ -205,7 +205,7 @@ export const sendText = async ({ sb, sock, churchId, phone, text, volunteerId = 
       channel: 'wa_web',
       status: 'sent',
     });
-    return { ok: true };
+    return { ok: true, id: sent?.key?.id ?? null };
   } catch (err) {
     logger?.warn({ err }, 'falha ao enviar mensagem');
     await sb.from('message_log').insert({

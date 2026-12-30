@@ -134,3 +134,22 @@ describe('modelos personalizados da aba WhatsApp', () => {
     );
   });
 });
+
+describe('aba Conversas', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+    localStorage.setItem('mepb.session.v1', JSON.stringify({ role: 'admin', volunteerId: 'vol_1' }));
+    window.history.pushState({}, '', '/app/whatsapp');
+  });
+
+  it('explica como as conversas aparecem e avisa quando o serviço não está na build', async () => {
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.textContent).toContain('Conexão e mensagens'));
+
+    clickButton(container, 'Conversas');
+    await waitFor(() => expect(container.textContent).toContain('Como as conversas aparecem aqui'));
+    expect(container.textContent).toContain('WhatsApp precisa estar');
+    expect(container.textContent).toContain('Conversas antigas');
+  });
+});
