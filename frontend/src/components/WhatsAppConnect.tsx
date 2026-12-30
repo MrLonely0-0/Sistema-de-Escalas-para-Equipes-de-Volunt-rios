@@ -9,6 +9,7 @@ import {
   disconnectWhatsApp,
   fetchWhatsAppStatus,
   runWhatsAppNow,
+  selfTestWhatsApp,
   testWhatsApp,
   whatsappServiceEnabled,
   type WhatsAppStatus,
@@ -180,6 +181,26 @@ export const WhatsAppConnect: React.FC<{ title?: string; sub?: string }> = ({
             <Btn
               size="xs"
               variant="primary"
+              icon={<Check size={13} />}
+              disabled={busy}
+              onClick={() =>
+                withBusy(async () => {
+                  const res = await selfTestWhatsApp();
+                  notify(
+                    res.ok
+                      ? `Teste enviado para o próprio número ${formatPhone(res.phone)} — confira no celular`
+                      : `O teste falhou: ${res.error ?? 'sem detalhe'}`,
+                    res.ok ? 'success' : 'danger',
+                  );
+                  setWa(await fetchWhatsAppStatus());
+                })
+              }
+            >
+              Testar envio para o próprio número
+            </Btn>
+            <Btn
+              size="xs"
+              variant="outline"
               icon={<PlayCircle size={13} />}
               disabled={busy}
               onClick={() =>
@@ -215,6 +236,20 @@ export const WhatsAppConnect: React.FC<{ title?: string; sub?: string }> = ({
               Para receber o teste, cadastre seu WhatsApp em Configurações → Minha conta.
             </div>
           )}
+        </div>
+      )}
+
+      {wa?.lastSend && (
+        <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6, color: wa.lastSend.ok ? undefined : 'var(--danger)' }}>
+          Último envio: {wa.lastSend.ok ? 'ok' : 'falhou'} · {formatPhone(wa.lastSend.phone)} · {relativeTime(wa.lastSend.at)}
+          {wa.lastSend.error ? ` — ${wa.lastSend.error}` : ''}
+        </div>
+      )}
+
+      {wa?.history && (
+        <div className="tiny mt-8" style={{ fontWeight: 500 }}>
+          Histórico do pareamento: {wa.history.chats} conversa(s) e {wa.history.messages} mensagem(ns) trazidas em{' '}
+          {relativeTime(wa.history.at)}.
         </div>
       )}
 

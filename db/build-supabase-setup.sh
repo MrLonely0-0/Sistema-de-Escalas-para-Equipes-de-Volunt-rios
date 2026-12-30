@@ -67,4 +67,21 @@ awk '/>>> WHATSAPP-CHAT-START/{flag=1; next} /<<< WHATSAPP-CHAT-END/{flag=0} fla
   cat /tmp/wa-chat.sql
 } > para-colar/05-conversas-whatsapp.sql
 
-echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql, 04-whatsapp-fila.sql, 05-conversas-whatsapp.sql)"
+# espelho das conversas (lista de conversas / grupos / não lidas) — só o delta
+awk '/>>> WHATSAPP-MIRROR-START/{flag=1; next} /<<< WHATSAPP-MIRROR-END/{flag=0} flag' schema.sql > /tmp/wa-mirror.sql
+{
+  echo "-- ============================================================================"
+  echo "-- MEPB · Voluntários — ESPELHO DAS CONVERSAS DO WHATSAPP"
+  echo "-- ----------------------------------------------------------------------------"
+  echo "-- Só precisa deste arquivo quem já rodou o 05-conversas-whatsapp.sql antes."
+  echo "-- Quem roda o 05 agora (ou o 01) já tem tudo. É idempotente."
+  echo "--"
+  echo "-- Cria: chat_threads (lista de conversas, grupos e não lidas) e as colunas"
+  echo "--       is_group/author em chat_messages."
+  echo "-- GERADO por db/build-supabase-setup.sh (recorte do schema.sql)."
+  echo "-- ============================================================================"
+  echo
+  cat /tmp/wa-mirror.sql
+} > para-colar/06-espelho-whatsapp.sql
+
+echo "Atualizado db/para-colar/ (01-supabase-setup.sql, 02-primeiro-acesso.sql, 04-whatsapp-fila.sql, 05-conversas-whatsapp.sql, 06-espelho-whatsapp.sql)"

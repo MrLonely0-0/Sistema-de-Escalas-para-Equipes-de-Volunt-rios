@@ -335,13 +335,17 @@ Depois de conectar, use a aba **WhatsApp** (menu lateral, só para ADM):
 > Quem não tem número aparece no cartão **Quem está alcançável** com o atalho *cadastrar*.
 > Cada pessoa também pode salvar o próprio número em **Minha conta**.
 
-5. **Conversas dentro do app**: rode o `05-conversas-whatsapp.sql` no SQL Editor (só se o seu
-   banco é de antes desta versão) e abra a aba **WhatsApp → Conversas**. Tudo o que chegar e
-   sair pelo número da igreja aparece ali; clique na conversa para ler e responder. O histórico
-   começa a contar a partir do pareamento — o WhatsApp não entrega conversas antigas.
-6. **Seus modelos**: escreva a mensagem, clique em **Salvar texto como modelo**, dê um nome e
+5. **Conversas dentro do app (espelho)**: rode `05-conversas-whatsapp.sql` e, se o seu banco já
+   tinha o `05`, rode também `06-espelho-whatsapp.sql` (SQL Editor → Run). Abra a aba
+   **WhatsApp → Conversas**: lista à esquerda (busca, não lidas, grupos), conversa à direita e
+   campo para responder. **Para trazer as conversas antigas, desconecte e leia o QR de novo** —
+   o WhatsApp só envia histórico no pareamento.
+6. **Se não estiver enviando**: no cartão de conexão clique em **Testar envio para o próprio
+   número**. Se chegar no celular pareado, o problema é o número de destino (confira o nono
+   dígito no cadastro da pessoa); se não chegar, veja a linha **Último envio** com o motivo.
+7. **Seus modelos**: escreva a mensagem, clique em **Salvar texto como modelo**, dê um nome e
    ele fica na lista *Meus modelos* — depois é só clicar e enviar.
-7. Os botões **Cobrar** (Disponibilidade) e **Chamar no WhatsApp** (Configurações → Acessos)
+8. Os botões **Cobrar** (Disponibilidade) e **Chamar no WhatsApp** (Configurações → Acessos)
    agora enviam pelo número conectado, sem abrir aba do WhatsApp. O ícone **↗** em cada linha
    continua abrindo o WhatsApp do seu aparelho, se preferir.
 

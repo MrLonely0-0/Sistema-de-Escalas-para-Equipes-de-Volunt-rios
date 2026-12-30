@@ -185,7 +185,7 @@ export const WhatsAppSheet: React.FC<Props> = ({
             }
             disabled={!churchNumber && !recipients.some((r) => isValidPhone(r.phone || ''))}
           >
-            Abrir conversa
+            Abrir no WhatsApp do aparelho
           </Btn>
         </div>
       </div>

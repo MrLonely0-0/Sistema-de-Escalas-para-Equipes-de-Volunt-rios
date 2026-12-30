@@ -12,6 +12,10 @@ export interface WhatsAppStatus {
   settings: { autoRemind: boolean; remindOnEventDay: boolean; remindTime: string } | null;
   /** fila de mensagens dos últimos 7 dias (null quando o serviço não informa) */
   queue: { pending: number; processing: number; sent: number; failed: number; cancelled: number } | null;
+  /** último envio tentado — mostra na tela se falhou e por quê */
+  lastSend?: { at: string; phone: string; ok: boolean; error: string | null } | null;
+  /** resumo do histórico que o celular mandou no pareamento */
+  history?: { chats: number; messages: number; at: string } | null;
 }
 
 export interface BroadcastRecipient {
@@ -146,17 +150,18 @@ export const sendWhatsAppNow = (payload: {
   });
 
 /* ------------------------------------------------------------------ */
-/* Conversas (aba WhatsApp → Conversas)                                */
+/* Espelho das conversas (aba WhatsApp → Conversas)                    */
 /* ------------------------------------------------------------------ */
 
-export interface ChatSummary {
+export interface ChatThread {
   jid: string;
   phone: string;
-  name: string;
-  lastBody: string;
-  lastDirection: 'in' | 'out';
-  lastAt: string;
-  count: number;
+  name: string | null;
+  is_group: boolean;
+  unread: number;
+  last_body: string | null;
+  last_direction: 'in' | 'out' | null;
+  last_at: string;
 }
 
 export interface ChatMessage {
@@ -165,14 +170,23 @@ export interface ChatMessage {
   phone: string;
   body: string;
   direction: 'in' | 'out';
+  is_group?: boolean;
+  author?: string | null;
   push_name?: string | null;
   created_at: string;
 }
 
-export const fetchWhatsAppChats = () => request<{ chats: ChatSummary[] }>('/chats');
+export const fetchWhatsAppChats = () =>
+  request<{ chats: ChatThread[]; connected: boolean; history: { chats: number; messages: number; at: string } | null }>(
+    '/chats',
+  );
 
 export const fetchWhatsAppChatMessages = (jid: string) =>
   request<{ messages: ChatMessage[] }>(`/chats/messages?jid=${encodeURIComponent(jid)}`);
+
+/** marca a conversa como lida (zera o contador) */
+export const markWhatsAppChatRead = (jid: string) =>
+  request<{ ok: boolean }>('/chats/read', { method: 'POST', body: JSON.stringify({ jid }) });
 
 /** responde dentro da conversa (sai pelo número da igreja) */
 export const sendWhatsAppChat = (payload: { jid?: string; phone?: string; text: string }) =>
@@ -180,3 +194,7 @@ export const sendWhatsAppChat = (payload: { jid?: string; phone?: string; text: 
     method: 'POST',
     body: JSON.stringify(payload),
   });
+
+/** manda uma mensagem para o próprio número conectado (diagnóstico de envio) */
+export const selfTestWhatsApp = () =>
+  request<{ ok: boolean; phone: string; error: string | null }>('/self-test', { method: 'POST' });

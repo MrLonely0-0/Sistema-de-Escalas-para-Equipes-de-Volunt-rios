@@ -59,15 +59,15 @@ export const WhatsApp: React.FC = () => {
               <SectionTitle title="Como as conversas aparecem aqui" />
               <div className="tiny" style={{ fontWeight: 500, lineHeight: 1.75 }}>
                 1. O WhatsApp precisa estar <strong>conectado</strong> (QR Code lido na aba de conexão).<br />
-                2. Tudo o que <strong>chega</strong> e o que <strong>sai</strong> pelo número da igreja é guardado no banco
-                e aparece nesta lista.<br />
-                3. Clique na conversa para ler e responder — a resposta sai pelo número da igreja.<br />
-                4. Conversas <strong>antigas</strong> (antes do pareamento) não são importadas: o WhatsApp Web não entrega
-                histórico retroativo.
+                2. Ao ler o QR, o celular envia o <strong>histórico</strong> de conversas e contatos — é o que enche o
+                espelho de início. Depois disso, tudo o que entra e sai é gravado em tempo real.<br />
+                3. Clique na conversa para ler e responder. Grupos aparecem na lista (somente leitura).<br />
+                4. Conversas antigas: se a lista estiver vazia e o WhatsApp já estava pareado antes desta versão,
+                desconecte e leia o QR de novo — o WhatsApp só manda histórico no pareamento.
               </div>
               <div className="tiny mt-12" style={{ fontWeight: 500, lineHeight: 1.6 }}>
-                Quem responde pelo próprio celular (o número está no aparelho da igreja) também aparece aqui, desde que
-                o app esteja conectado.
+                Quem responde pelo próprio celular (o número está no aparelho da igreja) também aparece aqui, desde que o
+                app esteja conectado.
               </div>
             </Card>
             <Card pad>
