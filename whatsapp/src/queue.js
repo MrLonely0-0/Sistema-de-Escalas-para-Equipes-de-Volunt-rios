@@ -23,7 +23,7 @@ const jitter = () =>
   JITTER_MIN_MS + Math.floor(Math.random() * Math.max(1, JITTER_MAX_MS - JITTER_MIN_MS));
 
 /** variante do número que o WhatsApp aceita (com e sem o 9º dígito) */
-const phoneCandidates = (raw) => {
+export const phoneCandidates = (raw) => {
   const base = normalizePhone(raw);
   if (!base) return [];
   const list = [base];
@@ -38,8 +38,11 @@ const phoneCandidates = (raw) => {
   return list;
 };
 
-/** confere no WhatsApp qual variante do número existe; devolve '' se nenhuma */
-const resolveJid = async ({ sock, phone, logger }) => {
+/**
+ * Confere no WhatsApp qual variante do número existe; devolve '' se nenhuma.
+ * Brasil: o nono dígito é a causa nº 1 de mensagem que "sai" e não chega.
+ */
+export const resolveJid = async ({ sock, phone, logger }) => {
   for (const candidate of phoneCandidates(phone)) {
     try {
       const result = await sock.onWhatsApp(`${candidate}@s.whatsapp.net`);

@@ -336,29 +336,43 @@ perfil* grava no banco). A liderança pode corrigir em **Voluntários → perfil
 Quem está sem número aparece na aba WhatsApp com atalho direto para completar o cadastro —
 e não entra no envio até cadastrar.
 
-## 11. Conversas dentro do app (aba WhatsApp → Conversas)
+## 11. Espelho das conversas (aba WhatsApp → Conversas)
 
-A liderança não precisa mais pegar o celular da igreja para ler as respostas.
+A ideia é ter dentro do app a mesma visão do WhatsApp Web: **lista de conversas à esquerda**
+(com busca, não lidas e grupos) e **a conversa à direita**, com histórico em bolhas e campo
+para responder.
 
 | Peça | O que faz |
 | :--- | :--- |
-| `messages.upsert` no worker | grava cada mensagem que **entra** e que **sai** do número em `chat_messages` |
-| `GET /chats` | lista de conversas (última mensagem, contagem, horário) |
-| `GET /chats/messages?jid=` | histórico de uma conversa (mais recente por último) |
-| `POST /chats/send` | resposta pela própria tela — sai pelo número da igreja |
+| `syncFullHistory` + `messaging-history.set` | ao ler o QR, o celular envia o histórico de **conversas, contatos e mensagens**; o worker grava tudo |
+| `contacts.upsert/update` | completam os nomes dos contatos |
+| `messages.upsert` | grava em tempo real cada mensagem que **entra** e que **sai** |
+| `chat_threads` | é a lista: nome, grupo, não lidas, última mensagem e horário |
+| `chat_messages` | o histórico de cada conversa |
+| `GET /chats` · `GET /chats/messages?jid=` · `POST /chats/read` · `POST /chats/send` | lista, histórico, "marcar como lida" e resposta pelo app |
 
-Na aba, o cartão **Conversas** lista os números; clicar abre o histórico em bolhas
-(recebida à esquerda, enviada à direita) e o campo de resposta no rodapé. A lista se
-atualiza sozinha (15 s) e a conversa aberta também (8 s).
+A lista se atualiza sozinha (15 s) e a conversa aberta também (8 s). Abrir a conversa zera o
+contador de não lidas.
 
 **Limites honestos:**
 
-* o histórico começa **no pareamento** — o WhatsApp Web (multi-device) não entrega
-  conversas anteriores ao QR Code;
-* grupos, listas de transmissão e status são ignorados (só conversa direta);
-* mensagens sem texto (reação, recibo de leitura, "digitando") não entram; áudio, foto,
-  vídeo, documento e figurinha entram como marcador (`🎤 Mensagem de voz`, `📷 Foto`…);
-* mensagem repetida (reconexão do Baileys) não duplica: índice único em `wa_id`.
+* o histórico chega **no pareamento**. Se o número já estava pareado antes desta versão,
+  desconecte e leia o QR de novo: o WhatsApp só manda histórico na hora do pareamento;
+* **grupos** aparecem na lista e podem ser lidos (somente leitura) — o app não envia para grupo;
+* mensagens sem texto (reação, recibo, "digitando") não entram; áudio, foto, vídeo, documento,
+  contato e localização entram como marcador (`🎤 Mensagem de voz`, `📷 Foto`…);
+* mensagem repetida (reconexão) não duplica: índice único em `wa_id`;
+* o que chegar enquanto o serviço estiver **dormindo** (plano free do Render) não é recuperado.
+  Mantenha o ping de 10 min no `/health` (seção 9.6) para ele ficar acordado.
+
+### 11.0 Diagnóstico de "não envia"
+
+1. **`POST /self-test`** manda uma mensagem para o **próprio número conectado** — se chegar no
+   celular pareado, o envio está funcionando e o problema é o número de destino.
+2. `GET /status` traz `lastSend` (`{ at, phone, ok, error }`), mostrado no cartão de conexão.
+3. O número é conferido com `onWhatsApp` antes de cada envio: se não tiver WhatsApp (ou o
+   **nono dígito** estiver diferente), a resposta é 400 com o motivo, em vez de "enviado".
+4. Desconectado = **409**. Nada é enfileirado em silêncio nem abre o `wa.me`.
 
 ### 11.1 Tabela `chat_messages` (arquivo `05-conversas-whatsapp.sql`)
 

@@ -1136,6 +1136,39 @@ create table if not exists chat_messages (
   created_at   timestamptz not null default now()
 );
 
+-- grupos e autor da mensagem (para o espelho das conversas)
+alter table chat_messages add column if not exists is_group boolean not null default false;
+alter table chat_messages add column if not exists author text;
+
+-- >>> WHATSAPP-MIRROR-START
+-- ----------------------------------------------------------------------------
+-- Lista de conversas (o "espelho" do WhatsApp dentro do app): nome, grupo,
+-- não lidas e última mensagem. Mantida pelo worker a cada mensagem.
+-- ----------------------------------------------------------------------------
+create table if not exists chat_threads (
+  church_id      uuid not null references churches(id) on delete cascade,
+  jid            text not null,
+  phone          text not null default '',
+  name           text,
+  is_group       boolean not null default false,
+  unread         integer not null default 0,
+  last_body      text,
+  last_direction text check (last_direction in ('in', 'out')),
+  last_at        timestamptz not null default now(),
+  primary key (church_id, jid)
+);
+create index if not exists chat_threads_recent_idx
+  on chat_threads (church_id, last_at desc);
+
+alter table chat_threads enable row level security;
+
+drop policy if exists chat_threads_read on chat_threads;
+create policy chat_threads_read on chat_threads
+  for select to authenticated using (is_church_manager(church_id));
+
+-- marca o histórico sincronizado no pareamento (fila única de status)
+-- >>> WHATSAPP-MIRROR-END
+
 create index if not exists chat_messages_church_idx
   on chat_messages (church_id, created_at desc);
 create index if not exists chat_messages_jid_idx

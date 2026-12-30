@@ -40,7 +40,19 @@ import {
   prepareRecipients,
   sanitizePrefix,
 } from './broadcast.js';
-import { isDirectChat, listChats, listMessages, phoneFromJid, storeMessage } from './chat.js';
+import {
+  isDirectChat,
+  isGroupJid,
+  isSupportedChat,
+  listMessages,
+  listThreads,
+  markThreadRead,
+  phoneFromJid,
+  storeMessage,
+  syncHistory,
+  updateContactNames,
+} from './chat.js';
+import { resolveJid } from './queue.js';
 import { normalizePhone } from './templates.js';
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
@@ -79,6 +91,10 @@ const state = {
   lastRunResult: null,
   startedAt: new Date().toISOString(),
   remindAt: null,
+  /** último envio tentado (aparece em /status para diagnosticar) */
+  lastSend: null,
+  /** resumo do histórico que o celular mandou no pareamento */
+  history: null,
 };
 
 let sock = null;
@@ -171,7 +187,10 @@ const startSocketInner = async () => {
     logger: logger.child({ module: 'baileys' }, { level: 'warn' }),
     browser: ['MEPB Voluntários', 'Chrome', '122.0.0'],
     markOnline: false,
-    syncFullHistory: false,
+    // o celular manda as conversas/contatos no pareamento: é o que enche o
+    // espelho de conversas do app
+    syncFullHistory: true,
+    shouldSyncHistoryMessage: () => true,
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -185,8 +204,8 @@ const startSocketInner = async () => {
       const church = await resolveChurch();
       for (const message of messages ?? []) {
         const jid = message?.key?.remoteJid;
-        if (!isDirectChat(jid)) continue;
-        const volunteerId = await volunteerIdFor(phoneFromJid(jid));
+        if (!isSupportedChat(jid)) continue;
+        const volunteerId = isDirectChat(jid) ? await volunteerIdFor(phoneFromJid(jid)) : null;
         await storeMessage({
           sb,
           churchId: church,
@@ -200,6 +219,36 @@ const startSocketInner = async () => {
       logger.debug({ err }, 'não foi possível registrar a conversa');
     }
   });
+
+  /** histórico que o celular entrega no pareamento (conversas, contatos, mensagens) */
+  sock.ev.on('messaging-history.set', async (payload) => {
+    try {
+      const church = await resolveChurch();
+      const result = await syncHistory({
+        sb,
+        churchId: church,
+        logger,
+        chats: payload?.chats ?? [],
+        contacts: payload?.contacts ?? [],
+        messages: payload?.messages ?? [],
+      });
+      state.history = { ...result, at: new Date().toISOString() };
+      void persistStatus();
+    } catch (err) {
+      logger.warn({ err }, 'falha no histórico do WhatsApp');
+    }
+  });
+
+  const onContacts = async (contacts) => {
+    try {
+      const church = await resolveChurch();
+      await updateContactNames({ sb, churchId: church, contacts });
+    } catch (err) {
+      logger.debug({ err }, 'não foi possível atualizar nomes de contatos');
+    }
+  };
+  sock.ev.on('contacts.upsert', onContacts);
+  sock.ev.on('contacts.update', onContacts);
 
   sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
@@ -469,6 +518,8 @@ app.get('/status', requireAdmin, async (_req, res) => {
     lastError: state.lastError,
     lastRun: state.lastRun,
     lastRunResult: state.lastRunResult,
+    lastSend: state.lastSend,
+    history: state.history,
     settings,
   });
 });
@@ -611,16 +662,25 @@ app.post('/send', requireAdmin, async (req, res) => {
       });
     }
 
+    const resolved = await resolveJid({ sock, phone: row.recipient_phone, logger });
+    if (!resolved) {
+      state.lastSend = { at: new Date().toISOString(), phone: row.recipient_phone, ok: false, error: 'número não tem WhatsApp' };
+      return res.status(400).json({
+        error: `O número ${row.recipient_phone} não tem WhatsApp. Confira o cadastro da pessoa.`,
+      });
+    }
+
     const result = await sendText({
       sb,
       sock,
       churchId: church,
-      phone: row.recipient_phone,
+      phone: resolved,
       text: row.message_body,
       volunteerId: row.volunteer_id,
       logger,
       eventTitle: 'Mensagem do app',
     });
+    state.lastSend = { at: new Date().toISOString(), phone: resolved, ok: result.ok, error: result.error ?? null };
 
     if (result.ok) {
       // aparece também na aba Conversas
@@ -631,7 +691,7 @@ app.post('/send', requireAdmin, async (req, res) => {
         volunteerId: row.volunteer_id,
         direction: 'out',
         message: {
-          key: { remoteJid: `${row.recipient_phone}@s.whatsapp.net`, id: result.id ?? null, fromMe: true },
+          key: { remoteJid: `${resolved}@s.whatsapp.net`, id: result.id ?? null, fromMe: true },
           message: { conversation: row.message_body },
           messageTimestamp: Math.floor(Date.now() / 1000),
         },
@@ -656,7 +716,23 @@ app.post('/send', requireAdmin, async (req, res) => {
 app.get('/chats', requireAdmin, async (_req, res) => {
   try {
     const church = await resolveChurch();
-    res.json({ chats: await listChats({ sb, churchId: church }) });
+    res.json({
+      chats: await listThreads({ sb, churchId: church }),
+      connected: state.status === 'connected',
+      history: state.history,
+    });
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
+
+/** abrir a conversa zera o "não lidas" */
+app.post('/chats/read', requireAdmin, async (req, res) => {
+  try {
+    const jid = String(req.body?.jid ?? '');
+    if (!isSupportedChat(jid)) return res.status(400).json({ error: 'conversa inválida' });
+    const church = await resolveChurch();
+    res.json(await markThreadRead({ sb, churchId: church, jid }));
   } catch (err) {
     res.status(500).json({ error: String(err?.message ?? err) });
   }
@@ -665,7 +741,7 @@ app.get('/chats', requireAdmin, async (_req, res) => {
 app.get('/chats/messages', requireAdmin, async (req, res) => {
   try {
     const jid = String(req.query.jid ?? '');
-    if (!isDirectChat(jid)) return res.status(400).json({ error: 'conversa inválida' });
+    if (!isSupportedChat(jid)) return res.status(400).json({ error: 'conversa inválida' });
     const church = await resolveChurch();
     res.json({ messages: await listMessages({ sb, churchId: church, jid }) });
   } catch (err) {
@@ -680,6 +756,9 @@ app.post('/chats/send', requireAdmin, async (req, res) => {
     const jid = String(body.jid ?? '');
     const phone = normalizePhone(body.phone || phoneFromJid(jid));
     if (!text) return res.status(400).json({ error: 'Escreva a mensagem antes de enviar.' });
+    if (isGroupJid(jid)) {
+      return res.status(400).json({ error: 'Por enquanto o app só responde conversas individuais, não grupos.' });
+    }
     if (!phone) return res.status(400).json({ error: 'Conversa sem telefone.' });
     if (!sock || state.status !== 'connected') {
       return res.status(409).json({
@@ -689,17 +768,26 @@ app.post('/chats/send', requireAdmin, async (req, res) => {
     }
 
     const church = await resolveChurch();
-    const volunteerId = await volunteerIdFor(phone);
+    // confere no WhatsApp o número certo (o 9º dígito brasileiro é a causa nº 1
+    // de mensagem que "sai" e não chega)
+    const resolved = await resolveJid({ sock, phone, logger });
+    if (!resolved) {
+      state.lastSend = { at: new Date().toISOString(), phone, ok: false, error: 'número não tem WhatsApp' };
+      return res.status(400).json({ error: `O número ${phone} não tem WhatsApp. Confira o cadastro da pessoa.` });
+    }
+
+    const volunteerId = await volunteerIdFor(resolved);
     const result = await sendText({
       sb,
       sock,
       churchId: church,
-      phone,
+      phone: resolved,
       text,
       volunteerId,
       logger,
       eventTitle: 'Conversa pelo app',
     });
+    state.lastSend = { at: new Date().toISOString(), phone: resolved, ok: result.ok, error: result.error ?? null };
     if (!result.ok) return res.status(502).json({ error: result.error ?? 'falha ao enviar' });
 
     const stored = await storeMessage({
@@ -736,6 +824,29 @@ const sendTestHandler = async (req, res) => {
 
 app.post('/test', requireAdmin, sendTestHandler);
 app.post('/send-test', requireAdmin, sendTestHandler);
+
+/**
+ * Teste de verdade: manda uma mensagem para o próprio número conectado.
+ * Serve para separar "o app não envia" de "o número de destino está errado".
+ */
+app.post('/self-test', requireAdmin, async (_req, res) => {
+  try {
+    if (!sock || state.status !== 'connected') {
+      return res.status(409).json({ error: 'WhatsApp desconectado — leia o QR Code primeiro.', disconnected: true });
+    }
+    const me = state.phone;
+    if (!me) return res.status(409).json({ error: 'O número conectado ainda não foi identificado. Tente de novo em alguns segundos.' });
+
+    const church = await resolveChurch();
+    const text =
+      'Teste do app MEPB ✅\n\nSe esta mensagem chegou no próprio número da igreja, o envio pelo app está funcionando.\n\n_Este teste foi disparado pela aba WhatsApp._';
+    const result = await sendText({ sb, sock, churchId: church, phone: me, text, logger, eventTitle: 'Teste' });
+    state.lastSend = { at: new Date().toISOString(), phone: me, ok: result.ok, error: result.error ?? null };
+    res.status(result.ok ? 200 : 502).json({ ok: result.ok, phone: me, error: result.error ?? null });
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message ?? err) });
+  }
+});
 
 app.post('/run', requireAdmin, async (_req, res) => {
   const result = await runNow(true);

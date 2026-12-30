@@ -152,9 +152,11 @@ app (React)  ──►  notification_queue (Supabase)  ──►  worker (este s
 | POST | `/run` | ADM Master/ADM | roda o ciclo agora (agenda + tenta enviar) |
 | POST | `/send` | ADM Master/ADM | uma pessoa: `{ phone, text, name?, volunteerId? }` (na hora ou na fila) |
 | POST | `/broadcast` | ADM Master/ADM | em massa: `{ text, recipients: [{name, phone, volunteerId, text?}], dedupePrefix? }` → entra na fila |
-| GET | `/chats` | ADM Master/ADM | conversas (última mensagem de cada número) |
+| GET | `/chats` | ADM Master/ADM | lista de conversas (`chat_threads`): nome, grupo, não lidas, última mensagem |
 | GET | `/chats/messages?jid=` | ADM Master/ADM | histórico de uma conversa |
-| POST | `/chats/send` | ADM Master/ADM | responde uma conversa `{ jid \| phone, text }` |
+| POST | `/chats/read` | ADM Master/ADM | zera o contador de não lidas `{ jid }` |
+| POST | `/chats/send` | ADM Master/ADM | responde uma conversa `{ jid \| phone, text }` (confere o nono dígito) |
+| POST | `/self-test` | ADM Master/ADM | manda um teste para o **próprio número conectado** |
 
 Autenticação: `Authorization: Bearer <jwt do Supabase>` **ou** `x-api-key: <WORKER_API_KEY>`
 (quando a variável está definida, para cron/CI).
@@ -172,6 +174,10 @@ Editor (quem instala do zero já tem tudo no `01-supabase-setup.sql`).
 ### Conversas dentro do app
 
 O worker escuta `messages.upsert` e grava cada mensagem (recebida ou enviada) em
-`chat_messages` — é o que a aba **WhatsApp → Conversas** mostra. Limites:
-histórico começa no pareamento (o WhatsApp Web não entrega conversas antigas), grupos e
-status são ignorados, e mensagens sem texto (reação/recibo) não entram.
+`chat_messages`, mantendo a lista em `chat_threads` (nome, grupo, não lidas, última
+mensagem). Além disso ele liga `syncFullHistory` e trata `messaging-history.set` /
+`contacts.upsert`: ao ler o QR, o celular manda o **histórico de conversas e contatos** e o
+espelho já nasce preenchido. Limites: grupos entram na lista mas são somente leitura (o app
+não envia para grupo), status é ignorado, mensagens sem texto (reação/recibo) não entram e o
+que chegar enquanto o serviço estiver dormindo (plano free) não é recuperado — mantenha o
+ping de 10 min no `/health`.
